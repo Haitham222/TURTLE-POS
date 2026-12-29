@@ -39,6 +39,7 @@ export interface SignInResult {
 export interface ProvisionAuthResult {
   ok: boolean;
   authEmail: string;
+  authUid?: string;
   alreadyExists?: boolean;
   errorCode?: string;
   errorMessage?: string;
@@ -145,18 +146,29 @@ export async function provisionCloudOperatorAuth(
       body: JSON.stringify({
         email: authEmail,
         password,
-        returnSecureToken: false,
+        returnSecureToken: true,
       }),
     });
 
-    if (signUpResp.ok) {
-      return { ok: true, authEmail };
-    }
-
-    const errJson = (await signUpResp.json().catch(() => ({}))) as {
+    const signUpJson = (await signUpResp.json().catch(() => ({}))) as {
+      localId?: string;
+      email?: string;
       error?: { message?: string };
     };
-    const rawMsg = errJson.error?.message ?? '';
+
+    if (signUpResp.ok) {
+      if (!signUpJson.localId) {
+        return {
+          ok: false,
+          authEmail,
+          errorCode: 'missing-uid',
+          errorMessage: `استجاب Firebase دون إنشاء معرّف للمستخدم (${authEmail}). يرجى إضافته يدوياً من Firebase Console → Authentication → Users.`,
+        };
+      }
+      return { ok: true, authEmail: signUpJson.email || authEmail, authUid: signUpJson.localId };
+    }
+
+    const rawMsg = signUpJson.error?.message ?? '';
     const errCode = rawMsg.split(':')[0].trim();
 
     if (errCode === 'EMAIL_EXISTS') {
@@ -166,15 +178,22 @@ export async function provisionCloudOperatorAuth(
         body: JSON.stringify({
           email: authEmail,
           password,
-          returnSecureToken: false,
+          returnSecureToken: true,
         }),
       });
-      if (verifyResp.ok) {
-        return { ok: true, authEmail, alreadyExists: true };
-      }
       const verifyJson = (await verifyResp.json().catch(() => ({}))) as {
+        localId?: string;
+        email?: string;
         error?: { message?: string };
       };
+      if (verifyResp.ok && verifyJson.localId) {
+        return {
+          ok: true,
+          authEmail: verifyJson.email || authEmail,
+          authUid: verifyJson.localId,
+          alreadyExists: true,
+        };
+      }
       const verifyCode = (verifyJson.error?.message ?? '').split(':')[0].trim();
       if (verifyCode === 'INVALID_LOGIN_CREDENTIALS' || verifyCode === 'INVALID_PASSWORD') {
         return {

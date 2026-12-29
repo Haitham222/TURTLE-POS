@@ -45,7 +45,15 @@ interface UsersPermissionsViewProps {
   activePreviewUserId: string | null;
   isCentralAdmin: boolean;
   canManageUsers: boolean;
-  onSaveUser: (user: UserProfile, isNew: boolean, plainPassword?: string) => Promise<void>;
+  onSaveUser: (
+    user: UserProfile,
+    isNew: boolean,
+    plainPassword?: string,
+  ) => Promise<{
+    cloudAuthStatus: 'created' | 'verified' | 'skipped_no_password' | 'offline';
+    authEmail?: string;
+    authUid?: string;
+  } | void>;
   onDeleteUser: (uid: string) => Promise<void>;
   onPreviewUserSession: (user: UserProfile | null) => void;
   onSaveSalesCommissionConfig?: (input: {
@@ -326,12 +334,24 @@ export const UsersPermissionsView: React.FC<UsersPermissionsViewProps> = ({
         createdAt: existing?.createdAt ?? new Date().toISOString(),
       };
 
-      await onSaveUser(userPayload, isCreating, password.length >= MIN_PASSWORD_LENGTH ? password : undefined);
+      const saveResult = await onSaveUser(
+        userPayload,
+        isCreating,
+        password.length >= MIN_PASSWORD_LENGTH ? password : undefined,
+      );
+      let authNote = '';
+      if (saveResult?.cloudAuthStatus === 'created' && saveResult.authEmail) {
+        authNote = ` — تم إنشاؤه في Firebase Authentication (${saveResult.authEmail}).`;
+      } else if (saveResult?.cloudAuthStatus === 'verified' && saveResult.authEmail) {
+        authNote = ` — تم تأكيد وجوده وتطابق كلمة المرور في Firebase Authentication (${saveResult.authEmail}).`;
+      } else if (saveResult?.cloudAuthStatus === 'skipped_no_password' && saveResult.authEmail) {
+        authNote = ` — تنبيه: لم يُحدَّث حساب Firebase Authentication (${saveResult.authEmail}) لأن خانة كلمة المرور تُركت فارغة.`;
+      }
       setFeedback({
         type: 'ok',
-        text: existing
-          ? `تم تحديث بيانات وصلاحيات "${cleanName}"${password ? ' وتعيين كلمة المرور الجديدة' : ''} بنجاح.`
-          : `تم إنشاء حساب "${cleanName}" (${cleanUsername}) وتعيين كلمة المرور بنجاح.`,
+        text: (existing
+          ? `تم تحديث بيانات وصلاحيات "${cleanName}"${password ? ' وتعيين كلمة المرور الجديدة' : ''}.`
+          : `تم إنشاء حساب "${cleanName}" (${cleanUsername}) وتعيين كلمة المرور.`) + authNote,
       });
       resetForm();
     } catch (err) {
@@ -468,14 +488,14 @@ export const UsersPermissionsView: React.FC<UsersPermissionsViewProps> = ({
             {!isEmailIdentifier(username) && (
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">
-                  البريد الإلكتروني (اختياري للمزامنة)
+                  البريد الإلكتروني للدخول (أي إيميل — اختياري)
                 </label>
                 <input
                   type="email"
                   dir="ltr"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="employee@company.om"
+                  placeholder="user@gmail.com أو employee@company.om"
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
                 />
               </div>

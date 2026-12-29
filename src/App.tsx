@@ -3106,8 +3106,14 @@ export default function App() {
     userProfile: UserProfile,
     isNew: boolean,
     plainPassword?: string,
-  ) => {
-    if (!snapshot) return;
+  ): Promise<{
+    cloudAuthStatus: 'created' | 'verified' | 'skipped_no_password' | 'offline';
+    authEmail?: string;
+    authUid?: string;
+  }> => {
+    if (!snapshot) {
+      return { cloudAuthStatus: 'offline' };
+    }
     if (activeRole !== 'central_admin' || previewUserId) {
       throw new Error('إنشاء وتعديل حسابات المستخدمين وكلمات المرور متاح لمدير النظام فقط');
     }
@@ -3137,25 +3143,32 @@ export default function App() {
       prevAssignIds.add(emailToAssignmentId(usernameToAuthEmail(getUserLoginIdentifier(prevUser))));
     }
 
+    let cloudAuthStatus: 'created' | 'verified' | 'skipped_no_password' | 'offline' = 'offline';
+    let provisionedAuthEmail: string | undefined;
+    let provisionedAuthUid: string | undefined;
+
     if (isOnline && authUser) {
       const loginId = getUserLoginIdentifier(normalizedUser);
-      const authEmail = usernameToAuthEmail(loginId);
+      const realEmail = normalizedUser.email.trim().toLowerCase();
+      const authEmail = realEmail || usernameToAuthEmail(loginId);
+      provisionedAuthEmail = authEmail;
 
       // Provision/verify Firebase Auth account BEFORE persisting so failures surface immediately
       if (plainPassword) {
         const provRes = await provisionCloudOperatorAuth(authEmail, plainPassword);
-        if (!provRes.ok && provRes.errorMessage) {
-          throw new Error(provRes.errorMessage);
+        if (!provRes.ok) {
+          throw new Error(provRes.errorMessage || 'تعذر إنشاء حساب المستخدم في Firebase Authentication.');
         }
+        cloudAuthStatus = provRes.alreadyExists ? 'verified' : 'created';
+        provisionedAuthEmail = provRes.authEmail;
+        provisionedAuthUid = provRes.authUid;
+      } else {
+        cloudAuthStatus = 'skipped_no_password';
       }
 
-      const realEmail = normalizedUser.email.trim().toLowerCase();
       const targetAssignDocs: Array<{ id: string; email: string }> = [
         { id: emailToAssignmentId(authEmail), email: authEmail },
       ];
-      if (realEmail && realEmail !== authEmail) {
-        targetAssignDocs.push({ id: emailToAssignmentId(realEmail), email: realEmail });
-      }
       const targetIds = new Set(targetAssignDocs.map((d) => d.id));
 
       const nowIso = new Date().toISOString();
@@ -3230,6 +3243,12 @@ export default function App() {
       setActiveBranchId(normalizedUser.branchId);
       setActivePermissions(getEffectivePermissions(normalizedUser));
     }
+
+    return {
+      cloudAuthStatus,
+      authEmail: provisionedAuthEmail,
+      authUid: provisionedAuthUid,
+    };
   };
 
   const handleDeleteUser = async (uid: string) => {
