@@ -1,10 +1,7 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
-  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
-  inMemoryPersistence,
-  setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -15,7 +12,7 @@ import { usernameToAuthEmail } from '../core/authCredentials.ts';
 import { COLLECTIONS, SYSTEM_DOCS } from './dbSchema.ts';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const SECONDARY_APP_NAME = 'turtle-user-provision';
+const IDENTITY_TOOLKIT_BASE = 'https://identitytoolkit.googleapis.com/v1/accounts';
 
 export const db = initializeFirestore(
   app,
@@ -127,8 +124,8 @@ export async function signInWithUsernamePassword(
 }
 
 /**
- * Provisions a Firebase Email/Password account using an isolated in-memory secondary
- * Firebase App so the currently signed-in admin session is never interrupted.
+ * Provisions a Firebase Email/Password account directly via Identity Toolkit REST API
+ * so the currently signed-in admin session and browser auth storage are never modified.
  */
 export async function provisionCloudOperatorAuth(
   identifier: string,
@@ -138,77 +135,116 @@ export async function provisionCloudOperatorAuth(
   if (!authEmail || !password) {
     return { ok: false, authEmail, errorMessage: 'اسم المستخدم أو كلمة المرور غير صالحة' };
   }
-  const secondaryApp =
-    getApps().find((a) => a.name === SECONDARY_APP_NAME) ??
-    initializeApp(firebaseConfig, SECONDARY_APP_NAME);
-  const secondaryAuth = getAuth(secondaryApp);
+
+  const apiKey = encodeURIComponent(firebaseConfig.apiKey);
 
   try {
-    await setPersistence(secondaryAuth, inMemoryPersistence);
-    await createUserWithEmailAndPassword(secondaryAuth, authEmail, password);
-    return { ok: true, authEmail };
-  } catch (error) {
-    const code = (error as { code?: string })?.code ?? '';
-    if (code === 'auth/email-already-in-use') {
-      try {
-        await signInWithEmailAndPassword(secondaryAuth, authEmail, password);
+    const signUpResp = await fetch(`${IDENTITY_TOOLKIT_BASE}:signUp?key=${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: authEmail,
+        password,
+        returnSecureToken: false,
+      }),
+    });
+
+    if (signUpResp.ok) {
+      return { ok: true, authEmail };
+    }
+
+    const errJson = (await signUpResp.json().catch(() => ({}))) as {
+      error?: { message?: string };
+    };
+    const rawMsg = errJson.error?.message ?? '';
+    const errCode = rawMsg.split(':')[0].trim();
+
+    if (errCode === 'EMAIL_EXISTS') {
+      const verifyResp = await fetch(`${IDENTITY_TOOLKIT_BASE}:signInWithPassword?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: authEmail,
+          password,
+          returnSecureToken: false,
+        }),
+      });
+      if (verifyResp.ok) {
         return { ok: true, authEmail, alreadyExists: true };
-      } catch (verifyErr) {
-        const verifyCode = (verifyErr as { code?: string })?.code ?? '';
-        if (verifyCode === 'auth/invalid-credential' || verifyCode === 'auth/wrong-password') {
-          return {
-            ok: false,
-            authEmail,
-            errorCode: 'auth/password-mismatch',
-            errorMessage: `هذا المستخدم (${authEmail}) مسجّل بالفعل في Firebase Authentication بكلمة مرور مختلفة. لتحديث كلمة المرور احذف الحساب من Firebase Console → Authentication → Users ثم أعد حفظه هنا بكلمة المرور الجديدة.`,
-          };
-        }
+      }
+      const verifyJson = (await verifyResp.json().catch(() => ({}))) as {
+        error?: { message?: string };
+      };
+      const verifyCode = (verifyJson.error?.message ?? '').split(':')[0].trim();
+      if (verifyCode === 'INVALID_LOGIN_CREDENTIALS' || verifyCode === 'INVALID_PASSWORD') {
         return {
           ok: false,
           authEmail,
-          errorCode: verifyCode || code,
-          errorMessage:
-            'هذا المستخدم موجود بالفعل في Firebase Authentication وتعذر التحقق من تطابق كلمة المرور. يرجى حذفه من Authentication → Users وإعادة حفظه.',
+          errorCode: 'auth/password-mismatch',
+          errorMessage: `هذا المستخدم (${authEmail}) مسجّل بالفعل في Firebase Authentication بكلمة مرور مختلفة. لتحديث كلمة المرور احذف الحساب من Firebase Console → Authentication → Users ثم أعد حفظه هنا بكلمة المرور الجديدة.`,
         };
       }
-    }
-    if (code === 'auth/operation-not-allowed') {
       return {
         ok: false,
         authEmail,
-        errorCode: code,
-        errorMessage:
-          'تم حفظ المستخدم محلياً، لكن الدخول السحابي باسم المستخدم وكلمة المرور يتطلب تفعيل Email/Password في Firebase Console → Authentication → Sign-in method.',
+        errorCode: verifyCode || errCode,
+        errorMessage: `هذا المستخدم (${authEmail}) موجود بالفعل في Firebase Authentication وتعذر التحقق من تطابق كلمة المرور (${verifyCode || errCode}).`,
       };
     }
-    if (code === 'auth/weak-password') {
+
+    if (errCode === 'ADMIN_ONLY_OPERATION') {
       return {
         ok: false,
         authEmail,
-        errorCode: code,
+        errorCode: 'auth/admin-restricted-operation',
+        errorMessage: `إعدادات Firebase تمنع إنشاء المستخدمين من المتصفح (ADMIN_ONLY_OPERATION). أضف المستخدم يدوياً من Firebase Console → Authentication → Users → Add user بالبريد (${authEmail}) ونفس كلمة المرور، أو فعّل "Enable create (sign-up)" من Authentication → Settings → User actions.`,
+      };
+    }
+
+    if (errCode === 'OPERATION_NOT_ALLOWED') {
+      return {
+        ok: false,
+        authEmail,
+        errorCode: 'auth/operation-not-allowed',
+        errorMessage:
+          'الدخول السحابي باسم المستخدم وكلمة المرور يتطلب تفعيل Email/Password في Firebase Console → Authentication → Sign-in method.',
+      };
+    }
+
+    if (errCode === 'WEAK_PASSWORD') {
+      return {
+        ok: false,
+        authEmail,
+        errorCode: 'auth/weak-password',
         errorMessage: 'كلمة المرور ضعيفة جداً وفق متطلبات الخادم (يجب أن لا تقل عن 6-8 أحرف).',
       };
     }
-    if (code === 'auth/invalid-email') {
+
+    if (errCode === 'INVALID_EMAIL') {
       return {
         ok: false,
         authEmail,
-        errorCode: code,
+        errorCode: 'auth/invalid-email',
         errorMessage: 'صيغة اسم المستخدم غير صالحة لإنشاء حساب الدخول السحابي.',
       };
     }
+
     return {
       ok: false,
       authEmail,
-      errorCode: code,
-      errorMessage: error instanceof Error ? error.message : 'تعذر إنشاء حساب الدخول السحابي للمستخدم.',
+      errorCode: errCode || 'unknown',
+      errorMessage: `تعذر إنشاء حساب الدخول السحابي في Firebase (${rawMsg || signUpResp.status}).`,
     };
-  } finally {
-    try {
-      await signOut(secondaryAuth);
-    } catch {
-      // Ignore cleanup errors on secondary in-memory auth
-    }
+  } catch (error) {
+    return {
+      ok: false,
+      authEmail,
+      errorCode: 'network',
+      errorMessage:
+        error instanceof Error
+          ? `تعذر الاتصال بخادم المصادقة لإنشاء الحساب: ${error.message}`
+          : 'تعذر الاتصال بخادم المصادقة لإنشاء الحساب.',
+    };
   }
 }
 

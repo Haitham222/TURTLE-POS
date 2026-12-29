@@ -3137,24 +3137,18 @@ export default function App() {
       prevAssignIds.add(emailToAssignmentId(usernameToAuthEmail(getUserLoginIdentifier(prevUser))));
     }
 
-    const next = structuredClone(snapshot);
-    if (isNew) {
-      next.users.unshift(normalizedUser);
-    } else {
-      next.users = next.users.map((u) => (u.uid === normalizedUser.uid ? normalizedUser : u));
-    }
-    await storageRef.current.saveSnapshot(next);
-    setSnapshot(next);
-
-    if (previewUserId === normalizedUser.uid || loggedInOperatorId === normalizedUser.uid) {
-      setActiveRole(normalizedUser.role);
-      setActiveBranchId(normalizedUser.branchId);
-      setActivePermissions(getEffectivePermissions(normalizedUser));
-    }
-
     if (isOnline && authUser) {
       const loginId = getUserLoginIdentifier(normalizedUser);
       const authEmail = usernameToAuthEmail(loginId);
+
+      // Provision/verify Firebase Auth account BEFORE persisting so failures surface immediately
+      if (plainPassword) {
+        const provRes = await provisionCloudOperatorAuth(authEmail, plainPassword);
+        if (!provRes.ok && provRes.errorMessage) {
+          throw new Error(provRes.errorMessage);
+        }
+      }
+
       const realEmail = normalizedUser.email.trim().toLowerCase();
       const targetAssignDocs: Array<{ id: string; email: string }> = [
         { id: emailToAssignmentId(authEmail), email: authEmail },
@@ -3163,16 +3157,6 @@ export default function App() {
         targetAssignDocs.push({ id: emailToAssignmentId(realEmail), email: realEmail });
       }
       const targetIds = new Set(targetAssignDocs.map((d) => d.id));
-
-      for (const staleId of prevAssignIds) {
-        if (!targetIds.has(staleId)) {
-          try {
-            await deleteDoc(doc(db, 'userAssignments', staleId));
-          } catch {
-            // Ignore cleanup failure if doc did not exist
-          }
-        }
-      }
 
       const nowIso = new Date().toISOString();
       const baseAssignFields = {
@@ -3217,17 +3201,34 @@ export default function App() {
         setDoc(doc(db, 'users', normalizedUser.uid), userDoc),
       ]);
 
-      // Provision Firebase Email/Password auth account on an isolated secondary app
-      if (plainPassword) {
-        const provRes = await provisionCloudOperatorAuth(authEmail, plainPassword);
-        if (!provRes.ok && provRes.errorMessage) {
-          throw new Error(provRes.errorMessage);
+      for (const staleId of prevAssignIds) {
+        if (!targetIds.has(staleId)) {
+          try {
+            await deleteDoc(doc(db, 'userAssignments', staleId));
+          } catch {
+            // Ignore cleanup failure if doc did not exist
+          }
         }
       }
     } else if (plainPassword) {
       throw new Error(
-        'تم حفظ المستخدم محلياً على هذا الجهاز فقط. لكي يعمل اسم المستخدم وكلمة المرور من أجهزة أخرى، سجّل الدخول بحساب Google كمدير مع توفر الإنترنت ثم أعد حفظ كلمة المرور.',
+        'تم إيقاف الحفظ لأنك غير مسجّل دخول بحساب Google كمدير أو غير متصل بالإنترنت. سجّل الدخول بحساب Google كمدير ثم أعد حفظ المستخدم ليُضاف إلى Firebase Authentication.',
       );
+    }
+
+    const next = structuredClone(snapshot);
+    if (isNew) {
+      next.users.unshift(normalizedUser);
+    } else {
+      next.users = next.users.map((u) => (u.uid === normalizedUser.uid ? normalizedUser : u));
+    }
+    await storageRef.current.saveSnapshot(next);
+    setSnapshot(next);
+
+    if (previewUserId === normalizedUser.uid || loggedInOperatorId === normalizedUser.uid) {
+      setActiveRole(normalizedUser.role);
+      setActiveBranchId(normalizedUser.branchId);
+      setActivePermissions(getEffectivePermissions(normalizedUser));
     }
   };
 
