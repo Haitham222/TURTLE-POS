@@ -1,0 +1,778 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated ERP user with branch assignment and RBAC role",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "passwordHash": { "type": "string", "maxLength": 128 },
+        "passwordSalt": { "type": "string", "maxLength": 64 },
+        "passwordUpdatedAt": { "type": "string", "format": "date-time" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["central_admin", "branch_manager", "cashier", "accountant"] },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "allowedBranchIds": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 128 } },
+        "permissions": { "type": "array", "maxItems": 60, "items": { "type": "string", "maxLength": 60 } },
+        "assignmentDocId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "branchId", "active", "createdAt"]
+    },
+    "UserAssignment": {
+      "title": "UserAssignment",
+      "description": "Pre-configured role, branch, credential hash, and granular permission assignment managed by system admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "passwordHash": { "type": "string", "maxLength": 128 },
+        "passwordSalt": { "type": "string", "maxLength": 64 },
+        "passwordUpdatedAt": { "type": "string", "format": "date-time" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["central_admin", "branch_manager", "cashier", "accountant"] },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "allowedBranchIds": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 128 } },
+        "permissions": { "type": "array", "maxItems": 60, "items": { "type": "string", "maxLength": 60 } },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "displayName", "role", "branchId", "permissions", "active", "updatedAt"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Operating branch under central management",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 20 },
+        "name": { "type": "string", "maxLength": 120 },
+        "nameEn": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 200 },
+        "vatNumber": { "type": "string", "maxLength": 40 },
+        "countryCode": { "type": "string", "enum": ["OM", "SA", "AE", "KW", "BH", "QA"] },
+        "currencyCode": { "type": "string", "maxLength": 6 },
+        "defaultVatRate": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "location", "isActive", "createdAt"]
+    },
+    "CurrencyRate": {
+      "title": "CurrencyRate",
+      "description": "Supported currency and exchange rate relative to base OMR",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 6 },
+        "name": { "type": "string", "maxLength": 80 },
+        "rateToOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{6}$" },
+        "decimals": { "type": "integer" },
+        "isBase": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "rateToOMR", "decimals", "isBase", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Catalog item priced in OMR with dynamic tax rule reference and variant barcodes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "maxLength": 40 },
+        "barcode": { "type": "string", "maxLength": 60 },
+        "name": { "type": "string", "maxLength": 160 },
+        "nameEn": { "type": "string", "maxLength": 160 },
+        "brand": { "type": "string", "maxLength": 80 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "category": { "type": "string", "maxLength": 80 },
+        "colors": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 40 } },
+        "sizes": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 20 } },
+        "variantBarcodes": { "type": "array", "maxItems": 400 },
+        "images": { "type": "array", "maxItems": 10 },
+        "taxRuleId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sellPriceOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "minStockAlert": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sku", "name", "unit", "taxRuleId", "sellPriceOMR", "isActive", "createdAt"]
+    },
+    "TaxRule": {
+      "title": "TaxRule",
+      "description": "Configurable Oman VAT rule without hardcoded rates",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 30 },
+        "name": { "type": "string", "maxLength": 120 },
+        "nameEn": { "type": "string", "maxLength": 120 },
+        "ratePercent": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "taxType": { "type": "string", "enum": ["standard", "zero_rated", "exempt"] },
+        "isDefault": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "ratePercent", "taxType", "isDefault", "isActive", "createdAt"]
+    },
+    "InventoryLayer": {
+      "title": "InventoryLayer",
+      "description": "Independent FIFO cost layer per receiving batch or branch transfer",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "color": { "type": "string", "maxLength": 40 },
+        "size": { "type": "string", "maxLength": 20 },
+        "batchNumber": { "type": "string", "maxLength": 60 },
+        "receivedAt": { "type": "string", "format": "date-time" },
+        "expiryDate": { "type": "string", "maxLength": 40 },
+        "unitCostOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "originalUnitCostOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "initialQty": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "remainingQty": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "sourceType": { "type": "string", "enum": ["purchase", "transfer_in", "return", "opening", "stocktake_gain", "stock_receipt"] },
+        "sourceDocId": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "productId", "batchNumber", "receivedAt", "unitCostOMR", "originalUnitCostOMR", "initialQty", "remainingQty", "sourceType", "sourceDocId", "createdAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Sales, purchase, or return document with historical VAT snapshot and idempotency key",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idempotencyKey": { "type": "string", "maxLength": 80 },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shiftId": { "type": "string", "maxLength": 64 },
+        "invoiceNumber": { "type": "string", "maxLength": 50 },
+        "docType": { "type": "string", "enum": ["sale", "purchase", "sale_return", "purchase_return"] },
+        "originalInvoiceId": { "type": "string", "maxLength": 64 },
+        "partyId": { "type": "string", "maxLength": 64 },
+        "partyName": { "type": "string", "maxLength": 140 },
+        "partyPhone": { "type": "string", "maxLength": 30 },
+        "currencyCode": { "type": "string", "maxLength": 6 },
+        "exchangeRateToOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{6}$" },
+        "taxMode": { "type": "string", "enum": ["inclusive", "exclusive"] },
+        "appliedRewardId": { "type": "string", "maxLength": 80 },
+        "rewardDiscountOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "earnedRewardId": { "type": "string", "maxLength": 80 },
+        "earnedRewardOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "appliedGiftCardId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appliedGiftCardCode": { "type": "string", "maxLength": 40 },
+        "giftCardDiscountOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "subtotalOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "vatAmountOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalForeign": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "cogsOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "paymentMethod": { "type": "string", "enum": ["cash", "bank", "credit", "split"] },
+        "treasuryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shippingFeeOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "shippingPaymentMethod": { "type": "string", "enum": ["cash", "bank"] },
+        "shippingTreasuryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "customTitle": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["confirmed", "conflict_adjusted"] },
+        "syncOrigin": { "type": "string", "enum": ["online", "offline_queue"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "editCount": { "type": "integer" },
+        "lastEditKey": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["id", "idempotencyKey", "branchId", "invoiceNumber", "docType", "currencyCode", "exchangeRateToOMR", "taxMode", "subtotalOMR", "vatAmountOMR", "totalOMR", "cogsOMR", "paymentMethod", "status", "createdBy", "createdAt"]
+    },
+    "InvoiceLine": {
+      "title": "InvoiceLine",
+      "description": "Line item stored under invoices/{invoiceId}/lines with historical VAT and FIFO cost",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 160 },
+        "color": { "type": "string", "maxLength": 40 },
+        "size": { "type": "string", "maxLength": 20 },
+        "quantity": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "unitPriceOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "taxRuleId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "taxRatePercent": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "taxType": { "type": "string", "enum": ["standard", "zero_rated", "exempt"] },
+        "netOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "vatOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "fifoCostOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" }
+      },
+      "required": ["id", "productId", "productName", "quantity", "unitPriceOMR", "taxRuleId", "taxRatePercent", "taxType", "netOMR", "vatOMR", "totalOMR", "fifoCostOMR"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Immutable double-entry accounting journal entry (balanced, never deleted)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryNumber": { "type": "string", "maxLength": 50 },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entryDate": { "type": "string", "maxLength": 30 },
+        "description": { "type": "string", "maxLength": 300 },
+        "sourceType": { "type": "string", "enum": ["sale", "purchase", "sale_return", "purchase_return", "expense", "payment", "transfer", "stocktake", "stock_receipt", "depreciation", "shift_variance", "reversal", "manual"] },
+        "sourceDocId": { "type": "string", "maxLength": 64 },
+        "reversedEntryId": { "type": "string", "maxLength": 64 },
+        "reversalReason": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["posted", "reversed"] },
+        "totalDebitOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalCreditOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "entryNumber", "branchId", "entryDate", "description", "sourceType", "sourceDocId", "status", "totalDebitOMR", "totalCreditOMR", "createdBy", "createdAt"]
+    },
+    "JournalLine": {
+      "title": "JournalLine",
+      "description": "Balanced debit/credit line stored under journalEntries/{entryId}/lines",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountCode": { "type": "string", "maxLength": 20 },
+        "accountName": { "type": "string", "maxLength": 140 },
+        "debitOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "creditOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "memo": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "accountId", "accountCode", "accountName", "debitOMR", "creditOMR"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Branch operating expense with optional VAT, attachment, and treasury linkage",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idempotencyKey": { "type": "string", "maxLength": 80 },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "treasuryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "expenseAccountId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "taxRuleId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountNetOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "vatAmountOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "description": { "type": "string", "maxLength": 240 },
+        "attachmentName": { "type": "string", "maxLength": 160 },
+        "attachmentMimeType": { "type": "string", "maxLength": 80 },
+        "attachmentSizeBytes": { "type": "integer" },
+        "attachmentDataUrl": { "type": "string", "maxLength": 660000 },
+        "journalEntryId": { "type": "string", "maxLength": 64 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "idempotencyKey", "branchId", "treasuryId", "expenseAccountId", "amountNetOMR", "vatAmountOMR", "totalOMR", "description", "createdBy", "createdAt"]
+    },
+    "BranchOfflineQuota": {
+      "title": "BranchOfflineQuota",
+      "description": "Allocated and consumed offline sales quota per branch and product",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "allocatedOfflineQty": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "consumedOfflineQty": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "productId", "allocatedOfflineQty", "consumedOfflineQty", "updatedAt"]
+    },
+    "BranchTransfer": {
+      "title": "BranchTransfer",
+      "description": "Completed inter-branch inventory transfer carrying FIFO cost",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transferNumber": { "type": "string", "maxLength": 50 },
+        "fromBranchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toBranchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "color": { "type": "string", "maxLength": 40 },
+        "size": { "type": "string", "maxLength": 20 },
+        "quantity": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalCostOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "status": { "type": "string", "enum": ["completed"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "transferNumber", "fromBranchId", "toBranchId", "productId", "quantity", "totalCostOMR", "status", "createdBy", "createdAt"]
+    },
+    "SyncOperation": {
+      "title": "SyncOperation",
+      "description": "Idempotent server-confirmed offline operation log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "opType": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["confirmed", "conflict"] },
+        "conflictNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "userId", "opType", "status", "createdAt"]
+    },
+    "Party": {
+      "title": "Party",
+      "description": "Branch customer or supplier directory record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partyType": { "type": "string", "enum": ["customer", "supplier"] },
+        "name": { "type": "string", "maxLength": 140 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "taxNumber": { "type": "string", "maxLength": 40 },
+        "balanceOMR": { "type": "string", "pattern": "^-?[0-9]+\\.[0-9]{3}$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "partyType", "name", "balanceOMR", "createdAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Chart of accounts entry with code/number, Arabic/English name, type, and normal balance",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 20 },
+        "name": { "type": "string", "maxLength": 140 },
+        "nameEn": { "type": "string", "maxLength": 140 },
+        "accountType": { "type": "string", "enum": ["asset", "liability", "equity", "revenue", "expense"] },
+        "subType": { "type": "string", "maxLength": 40 },
+        "normalBalance": { "type": "string", "enum": ["debit", "credit"] },
+        "isSystem": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "accountType", "subType", "normalBalance", "isSystem", "createdAt"]
+    },
+    "Treasury": {
+      "title": "Treasury",
+      "description": "Branch cash treasury or bank account linked to a GL account with account number/IBAN",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "treasuryType": { "type": "string", "enum": ["cash", "bank"] },
+        "name": { "type": "string", "maxLength": 120 },
+        "bankName": { "type": "string", "maxLength": 120 },
+        "accountNumber": { "type": "string", "maxLength": 60 },
+        "iban": { "type": "string", "maxLength": 60 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "accountId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "balanceOMR": { "type": "string", "pattern": "^-?[0-9]+\\.[0-9]{3}$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "treasuryType", "name", "accountId", "balanceOMR", "updatedAt"]
+    },
+    "StockReceipt": {
+      "title": "StockReceipt",
+      "description": "Barcode-counted stock-in voucher supporting draft saving and final FIFO delivery",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idempotencyKey": { "type": "string", "maxLength": 80 },
+        "voucherNumber": { "type": "string", "maxLength": 50 },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["draft", "delivered"] },
+        "supplierName": { "type": "string", "maxLength": 140 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "totalQty": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalCostOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "journalEntryId": { "type": "string", "maxLength": 64 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "deliveredAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "idempotencyKey", "voucherNumber", "branchId", "status", "totalQty", "totalCostOMR", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StockReceiptLine": {
+      "title": "StockReceiptLine",
+      "description": "Counted product/variant line inside a stock-in voucher",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 160 },
+        "sku": { "type": "string", "maxLength": 40 },
+        "scannedBarcode": { "type": "string", "maxLength": 60 },
+        "color": { "type": "string", "maxLength": 40 },
+        "size": { "type": "string", "maxLength": 20 },
+        "quantity": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "unitCostOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "lineCostOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" }
+      },
+      "required": ["id", "productId", "productName", "sku", "quantity", "unitCostOMR", "lineCostOMR"]
+    },
+    "LoyaltyConfig": {
+      "title": "LoyaltyConfig",
+      "description": "Centralized customer loyalty reward threshold and percentage settings",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minPurchaseOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "rewardPercent": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["enabled", "minPurchaseOMR", "rewardPercent", "updatedAt"]
+    },
+    "SalesCommissionConfig": {
+      "title": "SalesCommissionConfig",
+      "description": "Sales employee monthly/yearly target and commission percentage configuration",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "defaultPercent": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "monthlyTargetOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "yearlyTargetOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "employeeOverrides": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["enabled", "defaultPercent", "monthlyTargetOMR", "yearlyTargetOMR", "updatedAt"]
+    },
+    "CustomerReward": {
+      "title": "CustomerReward",
+      "description": "Single-use loyalty reward earned by a customer from a qualifying sale invoice",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partyId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partyName": { "type": "string", "maxLength": 140 },
+        "sourceInvoiceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sourceInvoiceNumber": { "type": "string", "maxLength": 50 },
+        "qualifyingTotalOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "rewardPercent": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "amountOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "status": { "type": "string", "enum": ["available", "redeemed", "cancelled"] },
+        "redeemedInvoiceId": { "type": "string", "maxLength": 80 },
+        "redeemedInvoiceNumber": { "type": "string", "maxLength": 50 },
+        "redeemedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "partyId", "sourceInvoiceId", "sourceInvoiceNumber", "qualifyingTotalOMR", "rewardPercent", "amountOMR", "status", "createdAt"]
+    },
+    "CompanyProfile": {
+      "title": "CompanyProfile",
+      "description": "Centralized company branding, VAT number, phone, and receipt notes synced across all devices",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "maxLength": 140 },
+        "headerNote": { "type": "string", "maxLength": 240 },
+        "logoDataUrl": { "type": "string", "maxLength": 200000 },
+        "vatNumber": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "footerNote": { "type": "string", "maxLength": 300 },
+        "showLogoOnReceipt": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["companyName", "showLogoOnReceipt"]
+    },
+    "RegisterShift": {
+      "title": "RegisterShift",
+      "description": "Branch POS cash register shift with opening float, running totals, and close variance audit",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "registerName": { "type": "string", "maxLength": 120 },
+        "cashierId": { "type": "string", "maxLength": 128 },
+        "cashierName": { "type": "string", "maxLength": 120 },
+        "openedAt": { "type": "string", "format": "date-time" },
+        "closedAt": { "type": "string", "format": "date-time" },
+        "openingCashOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "expectedCashOMR": { "type": "string", "pattern": "^-?[0-9]+\\.[0-9]{3}$" },
+        "countedCashOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "varianceOMR": { "type": "string", "pattern": "^-?[0-9]+\\.[0-9]{3}$" },
+        "totalSalesOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalReturnsOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "salesCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["open", "closed"] }
+      },
+      "required": ["id", "branchId", "registerName", "cashierId", "cashierName", "openedAt", "openingCashOMR", "expectedCashOMR", "totalSalesOMR", "totalReturnsOMR", "salesCount", "status"]
+    },
+    "StocktakeRecord": {
+      "title": "StocktakeRecord",
+      "description": "Immutable branch inventory count and variance audit log synced with FIFO adjustments",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "idempotencyKey": { "type": "string", "maxLength": 80 },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 160 },
+        "color": { "type": "string", "maxLength": 40 },
+        "size": { "type": "string", "maxLength": 20 },
+        "bookQty": { "type": "string", "pattern": "^-?[0-9]+\\.[0-9]{3}$" },
+        "countedQty": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "varianceQty": { "type": "string", "pattern": "^-?[0-9]+\\.[0-9]{3}$" },
+        "varianceCostOMR": { "type": "string", "pattern": "^-?[0-9]+\\.[0-9]{3}$" },
+        "journalEntryId": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "idempotencyKey", "branchId", "productId", "productName", "bookQty", "countedQty", "varianceQty", "varianceCostOMR", "createdBy", "createdAt"]
+    },
+    "FixedAsset": {
+      "title": "FixedAsset",
+      "description": "Branch fixed asset register with straight-line monthly accumulated depreciation tracking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetCode": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "acquisitionDate": { "type": "string", "maxLength": 20 },
+        "costOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "salvageValueOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "usefulLifeMonths": { "type": "integer" },
+        "accumulatedDepOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "status": { "type": "string", "enum": ["active", "fully_depreciated"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "branchId", "assetCode", "name", "category", "acquisitionDate", "costOMR", "salvageValueOMR", "usefulLifeMonths", "accumulatedDepOMR", "status", "createdAt"]
+    },
+    "GiftCard": {
+      "title": "GiftCard",
+      "description": "Phone-linked customer gift card with unique code, QR support, 3-month default validity, and balance tracking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 40 },
+        "serialNumber": { "type": "string", "maxLength": 40, "pattern": "^[A-Za-z0-9\\-_]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 140 },
+        "customerPhone": { "type": "string", "maxLength": 30 },
+        "normalizedPhone": { "type": "string", "maxLength": 30 },
+        "currencyCode": { "type": "string", "maxLength": 6 },
+        "initialBalanceOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalToppedUpOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalRedeemedOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "balanceOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "status": { "type": "string", "enum": ["active", "depleted", "disabled"] },
+        "issuedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "note": { "type": "string", "maxLength": 400 },
+        "message": { "type": "string", "maxLength": 400 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "branchId", "customerName", "customerPhone", "normalizedPhone", "currencyCode", "initialBalanceOMR", "totalToppedUpOMR", "totalRedeemedOMR", "balanceOMR", "status", "issuedAt", "expiresAt", "createdBy", "createdAt", "updatedAt"]
+    },
+    "GiftCardTransaction": {
+      "title": "GiftCardTransaction",
+      "description": "Immutable transaction ledger entry stored under giftCards/{cardId}/transactions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cardId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["issue", "topup", "redeem", "refund", "extend", "disable", "enable"] },
+        "amountOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "balanceAfterOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "invoiceId": { "type": "string", "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "maxLength": 50 },
+        "note": { "type": "string", "maxLength": 400 },
+        "performedBy": { "type": "string", "maxLength": 128 },
+        "performedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "cardId", "branchId", "type", "amountOMR", "balanceAfterOMR", "performedBy", "createdAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Server-provisioned central admin marker document (read-self only, immutable by clients)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid"]
+    },
+    "ConnectionProbe": {
+      "title": "ConnectionProbe",
+      "description": "Read-only connectivity probe document used by clients to detect online Firestore availability",
+      "type": "object",
+      "properties": {
+        "ok": { "type": "boolean" }
+      },
+      "required": []
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "group": "system",
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Server-managed central administrator markers (self get only; no client writes)"
+    },
+    "/test/connection": {
+      "group": "system",
+      "schema": { "$ref": "#/entities/ConnectionProbe" },
+      "description": "Read-only Firestore reachability probe for verified signed-in users"
+    },
+    "/users/{userId}": {
+      "group": "system",
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and multi-branch RLS assignment"
+    },
+    "/userAssignments/{assignId}": {
+      "group": "system",
+      "schema": { "$ref": "#/entities/UserAssignment" },
+      "description": "Admin-managed user role, branch scope, and custom permission assignments"
+    },
+    "/settings/loyalty": {
+      "group": "settings",
+      "schema": { "$ref": "#/entities/LoyaltyConfig" },
+      "description": "Centralized customer loyalty reward settings"
+    },
+    "/settings/salesCommission": {
+      "group": "settings",
+      "schema": { "$ref": "#/entities/SalesCommissionConfig" },
+      "description": "Centralized sales commission target and percentage settings"
+    },
+    "/settings/companyProfile": {
+      "group": "settings",
+      "schema": { "$ref": "#/entities/CompanyProfile" },
+      "description": "Centralized company branding, VAT number, and receipt settings"
+    },
+    "/branches/{branchId}": {
+      "group": "masterData",
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Centralized branch registry with GCC country/currency/VAT metadata"
+    },
+    "/currencies/{currencyId}": {
+      "group": "masterData",
+      "schema": { "$ref": "#/entities/CurrencyRate" },
+      "description": "Exchange rates relative to base OMR"
+    },
+    "/products/{productId}": {
+      "group": "masterData",
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Central product catalog with OMR prices and variant barcodes"
+    },
+    "/taxRules/{ruleId}": {
+      "group": "masterData",
+      "schema": { "$ref": "#/entities/TaxRule" },
+      "description": "Configurable VAT tax rules across GCC branches"
+    },
+    "/accounts/{accountId}": {
+      "group": "masterData",
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Chart of accounts with editable account numbers and custom accounts"
+    },
+    "/inventoryLayers/{layerId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/InventoryLayer" },
+      "description": "Branch-isolated FIFO cost layers"
+    },
+    "/invoices/{invoiceId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Branch-isolated sales, purchases, and returns"
+    },
+    "/invoices/{invoiceId}/lines/{lineId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/InvoiceLine" },
+      "description": "Historical VAT and FIFO cost lines per invoice"
+    },
+    "/journalEntries/{entryId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Immutable double-entry accounting journals"
+    },
+    "/journalEntries/{entryId}/lines/{lineId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/JournalLine" },
+      "description": "Balanced debit/credit lines per journal entry"
+    },
+    "/expenses/{expenseId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Branch-isolated operational expenses"
+    },
+    "/treasuries/{treasuryId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/Treasury" },
+      "description": "Branch-isolated cash treasuries and bank accounts with bank/account details"
+    },
+    "/parties/{partyId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/Party" },
+      "description": "Branch-isolated customers and suppliers"
+    },
+    "/branchOfflineQuotas/{quotaId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/BranchOfflineQuota" },
+      "description": "Branch-isolated offline sales quotas per product"
+    },
+    "/branchTransfers/{transferId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/BranchTransfer" },
+      "description": "Inter-branch FIFO inventory transfers"
+    },
+    "/stockReceipts/{receiptId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/StockReceipt" },
+      "description": "Branch-isolated stock-in vouchers (drafts and delivered receipts)"
+    },
+    "/stockReceipts/{receiptId}/lines/{lineId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/StockReceiptLine" },
+      "description": "Counted items within a stock-in voucher"
+    },
+    "/customerRewards/{rewardId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/CustomerReward" },
+      "description": "Branch-isolated single-use customer loyalty rewards"
+    },
+    "/registerShifts/{shiftId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/RegisterShift" },
+      "description": "Branch-isolated POS cash register shifts and closing variance records"
+    },
+    "/stocktakes/{stocktakeId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/StocktakeRecord" },
+      "description": "Branch-isolated immutable inventory stocktake count records"
+    },
+    "/fixedAssets/{assetId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/FixedAsset" },
+      "description": "Branch-isolated fixed asset register and accumulated depreciation"
+    },
+    "/giftCards/{cardId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/GiftCard" },
+      "description": "Branch-isolated phone-linked customer gift cards (transactions stored in subcollection)"
+    },
+    "/giftCards/{cardId}/transactions/{txId}": {
+      "group": "branchOperational",
+      "schema": { "$ref": "#/entities/GiftCardTransaction" },
+      "description": "Immutable transaction ledger per gift card (issue, topup, redeem, refund, extend, disable, enable)"
+    },
+    "/syncOperations/{opId}": {
+      "group": "ledgers",
+      "schema": { "$ref": "#/entities/SyncOperation" },
+      "description": "Idempotency ledger preventing duplicate sync commits"
+    }
+  }
+}

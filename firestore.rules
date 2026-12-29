@@ -1,0 +1,1088 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny-all fallback
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. Core Auth, ID, Numeric Format & Multi-Branch RLS Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOMRString(val) {
+      return val is string && val.size() <= 24 && val.matches('^[0-9]+\\.[0-9]{3}$');
+    }
+
+    function isSignedOMRString(val) {
+      return val is string && val.size() <= 25 && val.matches('^-?[0-9]+\\.[0-9]{3}$');
+    }
+
+    function isRateString(val) {
+      return val is string && val.size() <= 24 && val.matches('^[0-9]+\\.[0-9]{6}$');
+    }
+
+    function isCentralAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'almqbali-2006@hotmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function getUserProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveMember() {
+      return isSignedIn() && (
+        isCentralAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         getUserProfile().active == true)
+      );
+    }
+
+    function userHasBranchInProfile(branchId) {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserProfile().active == true && (
+          getUserProfile().branchId == branchId ||
+          (('allowedBranchIds' in getUserProfile()) &&
+           getUserProfile().allowedBranchIds is list &&
+           branchId in getUserProfile().allowedBranchIds)
+        );
+    }
+
+    function hasBranchAccess(branchId) {
+      return isSignedIn() && (
+        isCentralAdmin() ||
+        userHasBranchInProfile(branchId)
+      );
+    }
+
+    function hasListBranchAccess(branchId) {
+      return isSignedIn() && (
+        isCentralAdmin() ||
+        userHasBranchInProfile(branchId)
+      );
+    }
+
+    function hasPermissionInProfile(perm) {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getUserProfile().active == true &&
+        ('permissions' in getUserProfile()) &&
+        getUserProfile().permissions is list &&
+        perm in getUserProfile().permissions;
+    }
+
+    function canViewGiftCards() {
+      return isCentralAdmin() ||
+        hasPermissionInProfile('gift_cards_view') ||
+        hasPermissionInProfile('gift_cards_redeem') ||
+        hasPermissionInProfile('gift_cards_manage') ||
+        hasPermissionInProfile('gift_cards_reports');
+    }
+
+    function canManageGiftCards() {
+      return isCentralAdmin() || hasPermissionInProfile('gift_cards_manage');
+    }
+
+    function canRedeemGiftCards() {
+      return isCentralAdmin() || hasPermissionInProfile('gift_cards_redeem');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'branchId', 'active', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'email', 'passwordHash', 'passwordSalt', 'passwordUpdatedAt', 'displayName', 'role', 'branchId', 'allowedBranchIds', 'permissions', 'assignmentDocId', 'active', 'createdAt']) &&
+        data.uid == userId &&
+        (!('username' in data) || (data.username is string && data.username.size() >= 3 && data.username.size() <= 120)) &&
+        data.email is string && data.email.size() <= 200 &&
+        (!('passwordHash' in data) || (data.passwordHash is string && data.passwordHash.size() <= 128)) &&
+        (!('passwordSalt' in data) || (data.passwordSalt is string && data.passwordSalt.size() <= 64)) &&
+        (!('passwordUpdatedAt' in data) || (data.passwordUpdatedAt is string && data.passwordUpdatedAt.size() <= 40)) &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.role in ['central_admin', 'branch_manager', 'cashier', 'accountant'] &&
+        isValidId(data.branchId) &&
+        (!('allowedBranchIds' in data) || (data.allowedBranchIds is list && data.allowedBranchIds.size() <= 50 && (data.allowedBranchIds.size() == 0 || data.allowedBranchIds[0] is string))) &&
+        (!('permissions' in data) || (data.permissions is list && data.permissions.size() <= 60 && (data.permissions.size() == 0 || data.permissions[0] is string))) &&
+        (!('assignmentDocId' in data) || isValidId(data.assignmentDocId)) &&
+        data.active is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidUserAssignment(data, assignId) {
+      return data.keys().hasAll(['id', 'email', 'displayName', 'role', 'branchId', 'permissions', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'username', 'email', 'passwordHash', 'passwordSalt', 'passwordUpdatedAt', 'displayName', 'role', 'branchId', 'allowedBranchIds', 'permissions', 'active', 'updatedAt']) &&
+        data.id == assignId &&
+        (!('username' in data) || (data.username is string && data.username.size() >= 3 && data.username.size() <= 120)) &&
+        data.email is string && data.email.size() <= 200 &&
+        (!('passwordHash' in data) || (data.passwordHash is string && data.passwordHash.size() <= 128)) &&
+        (!('passwordSalt' in data) || (data.passwordSalt is string && data.passwordSalt.size() <= 64)) &&
+        (!('passwordUpdatedAt' in data) || (data.passwordUpdatedAt is string && data.passwordUpdatedAt.size() <= 40)) &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.role in ['central_admin', 'branch_manager', 'cashier', 'accountant'] &&
+        isValidId(data.branchId) &&
+        (!('allowedBranchIds' in data) || (data.allowedBranchIds is list && data.allowedBranchIds.size() <= 50 && (data.allowedBranchIds.size() == 0 || data.allowedBranchIds[0] is string))) &&
+        data.permissions is list && data.permissions.size() <= 60 && (data.permissions.size() == 0 || data.permissions[0] is string) &&
+        data.active is bool &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function matchesUserAssignment(data) {
+      return ('assignmentDocId' in data) &&
+        isValidId(data.assignmentDocId) &&
+        exists(/databases/$(database)/documents/userAssignments/$(data.assignmentDocId)) &&
+        get(/databases/$(database)/documents/userAssignments/$(data.assignmentDocId)).data.email == request.auth.token.email &&
+        data.email == request.auth.token.email &&
+        get(/databases/$(database)/documents/userAssignments/$(data.assignmentDocId)).data.active == true &&
+        data.active == true &&
+        data.role == get(/databases/$(database)/documents/userAssignments/$(data.assignmentDocId)).data.role &&
+        data.branchId == get(/databases/$(database)/documents/userAssignments/$(data.assignmentDocId)).data.branchId &&
+        (!('allowedBranchIds' in data) ||
+          (('allowedBranchIds' in get(/databases/$(database)/documents/userAssignments/$(data.assignmentDocId)).data) &&
+           data.allowedBranchIds == get(/databases/$(database)/documents/userAssignments/$(data.assignmentDocId)).data.allowedBranchIds)) &&
+        (!('permissions' in data) || data.permissions == get(/databases/$(database)/documents/userAssignments/$(data.assignmentDocId)).data.permissions);
+    }
+
+    function isValidBranch(data, branchId) {
+      return data.keys().hasAll(['id', 'code', 'name', 'location', 'isActive', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'code', 'name', 'nameEn', 'location', 'vatNumber', 'countryCode', 'currencyCode', 'defaultVatRate', 'isActive', 'createdAt']) &&
+        data.id == branchId &&
+        data.code is string && data.code.size() <= 20 &&
+        data.name is string && data.name.size() <= 120 &&
+        (!('nameEn' in data) || (data.nameEn is string && data.nameEn.size() <= 120)) &&
+        data.location is string && data.location.size() <= 200 &&
+        (!('vatNumber' in data) || (data.vatNumber is string && data.vatNumber.size() <= 40)) &&
+        (!('countryCode' in data) || data.countryCode in ['OM', 'SA', 'AE', 'KW', 'BH', 'QA']) &&
+        (!('currencyCode' in data) || (data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 6)) &&
+        (!('defaultVatRate' in data) || isOMRString(data.defaultVatRate)) &&
+        data.isActive is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidTaxRule(data, ruleId) {
+      return data.keys().hasAll(['id', 'code', 'name', 'ratePercent', 'taxType', 'isDefault', 'isActive', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'code', 'name', 'nameEn', 'ratePercent', 'taxType', 'isDefault', 'isActive', 'createdAt']) &&
+        data.id == ruleId &&
+        data.code is string && data.code.size() <= 30 &&
+        data.name is string && data.name.size() <= 120 &&
+        (!('nameEn' in data) || (data.nameEn is string && data.nameEn.size() <= 120)) &&
+        isOMRString(data.ratePercent) &&
+        data.taxType in ['standard', 'zero_rated', 'exempt'] &&
+        data.isDefault is bool &&
+        data.isActive is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidProduct(data, productId) {
+      return data.keys().hasAll(['id', 'sku', 'name', 'unit', 'taxRuleId', 'sellPriceOMR', 'isActive', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'sku', 'barcode', 'name', 'nameEn', 'brand', 'unit', 'category', 'colors', 'sizes', 'variantBarcodes', 'images', 'taxRuleId', 'sellPriceOMR', 'minStockAlert', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.id == productId &&
+        data.sku is string && data.sku.size() <= 40 &&
+        (!('barcode' in data) || (data.barcode is string && data.barcode.size() <= 60)) &&
+        data.name is string && data.name.size() <= 160 &&
+        (!('nameEn' in data) || (data.nameEn is string && data.nameEn.size() <= 160)) &&
+        (!('brand' in data) || (data.brand is string && data.brand.size() <= 80)) &&
+        data.unit is string && data.unit.size() <= 30 &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+        (!('colors' in data) || (data.colors is list && data.colors.size() <= 30 && (data.colors.size() == 0 || data.colors[0] is string))) &&
+        (!('sizes' in data) || (data.sizes is list && data.sizes.size() <= 40 && (data.sizes.size() == 0 || data.sizes[0] is string))) &&
+        (!('variantBarcodes' in data) || (data.variantBarcodes is list && data.variantBarcodes.size() <= 250)) &&
+        (!('images' in data) || (data.images is list && data.images.size() <= 10 &&
+          (data.images.size() == 0 || (data.images[0] is string && data.images[0].size() <= 180000)) &&
+          (data.images.size() < 2 || (data.images[1] is string && data.images[1].size() <= 180000)) &&
+          (data.images.size() < 3 || (data.images[2] is string && data.images[2].size() <= 180000)) &&
+          (data.images.size() < 4 || (data.images[3] is string && data.images[3].size() <= 180000)) &&
+          (data.images.size() < 5 || (data.images[4] is string && data.images[4].size() <= 180000)) &&
+          (data.images.size() < 6 || (data.images[5] is string && data.images[5].size() <= 180000)) &&
+          (data.images.size() < 7 || (data.images[6] is string && data.images[6].size() <= 180000)) &&
+          (data.images.size() < 8 || (data.images[7] is string && data.images[7].size() <= 180000)) &&
+          (data.images.size() < 9 || (data.images[8] is string && data.images[8].size() <= 180000)) &&
+          (data.images.size() < 10 || (data.images[9] is string && data.images[9].size() <= 180000)))) &&
+        isValidId(data.taxRuleId) &&
+        isOMRString(data.sellPriceOMR) &&
+        (!('minStockAlert' in data) || isOMRString(data.minStockAlert)) &&
+        data.isActive is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    function isValidCurrency(data, currencyId) {
+      return data.keys().hasAll(['id', 'code', 'name', 'rateToOMR', 'decimals', 'isBase', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'code', 'name', 'rateToOMR', 'decimals', 'isBase', 'updatedAt']) &&
+        data.id == currencyId &&
+        data.code is string && data.code.size() <= 6 &&
+        data.name is string && data.name.size() <= 80 &&
+        isRateString(data.rateToOMR) &&
+        data.rateToOMR != '0.000000' &&
+        data.decimals is int && data.decimals >= 0 && data.decimals <= 4 &&
+        data.isBase is bool &&
+        (!data.isBase || data.rateToOMR == '1.000000') &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidAccount(data, accountId) {
+      return data.keys().hasAll(['id', 'code', 'name', 'accountType', 'subType', 'normalBalance', 'isSystem', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'code', 'name', 'nameEn', 'accountType', 'subType', 'normalBalance', 'isSystem', 'createdAt']) &&
+        data.id == accountId &&
+        data.code is string && data.code.size() <= 20 &&
+        data.name is string && data.name.size() <= 140 &&
+        (!('nameEn' in data) || (data.nameEn is string && data.nameEn.size() <= 140)) &&
+        data.accountType in ['asset', 'liability', 'equity', 'revenue', 'expense'] &&
+        data.subType is string && data.subType.size() <= 40 &&
+        data.normalBalance in ['debit', 'credit'] &&
+        data.isSystem is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidInventoryLayer(data, layerId) {
+      return data.keys().hasAll(['id', 'branchId', 'productId', 'batchNumber', 'receivedAt', 'unitCostOMR', 'originalUnitCostOMR', 'initialQty', 'remainingQty', 'sourceType', 'sourceDocId', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'branchId', 'productId', 'color', 'size', 'batchNumber', 'receivedAt', 'expiryDate', 'unitCostOMR', 'originalUnitCostOMR', 'initialQty', 'remainingQty', 'sourceType', 'sourceDocId', 'createdAt']) &&
+        data.id == layerId &&
+        isValidId(data.branchId) &&
+        isValidId(data.productId) &&
+        (!('color' in data) || (data.color is string && data.color.size() <= 40)) &&
+        (!('size' in data) || (data.size is string && data.size.size() <= 20)) &&
+        data.batchNumber is string && data.batchNumber.size() <= 60 &&
+        data.receivedAt is string && data.receivedAt.size() <= 40 &&
+        (!('expiryDate' in data) || (data.expiryDate is string && data.expiryDate.size() <= 40)) &&
+        isOMRString(data.unitCostOMR) &&
+        isOMRString(data.originalUnitCostOMR) &&
+        isOMRString(data.initialQty) &&
+        isOMRString(data.remainingQty) &&
+        data.sourceType in ['purchase', 'transfer_in', 'return', 'opening', 'stocktake_gain', 'stock_receipt'] &&
+        data.sourceDocId is string && data.sourceDocId.size() <= 64 &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidInvoice(data, invoiceId) {
+      return data.keys().hasAll(['id', 'idempotencyKey', 'branchId', 'invoiceNumber', 'docType', 'currencyCode', 'exchangeRateToOMR', 'taxMode', 'subtotalOMR', 'vatAmountOMR', 'totalOMR', 'cogsOMR', 'paymentMethod', 'status', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'idempotencyKey', 'branchId', 'shiftId', 'invoiceNumber', 'docType', 'originalInvoiceId', 'partyId', 'partyName', 'partyPhone', 'currencyCode', 'exchangeRateToOMR', 'taxMode', 'appliedRewardId', 'rewardDiscountOMR', 'earnedRewardId', 'earnedRewardOMR', 'appliedGiftCardId', 'appliedGiftCardCode', 'giftCardDiscountOMR', 'subtotalOMR', 'vatAmountOMR', 'totalOMR', 'totalForeign', 'cogsOMR', 'paymentMethod', 'treasuryId', 'shippingFeeOMR', 'shippingPaymentMethod', 'shippingTreasuryId', 'notes', 'customTitle', 'status', 'syncOrigin', 'createdBy', 'createdAt', 'updatedAt', 'editCount', 'lastEditKey']) &&
+        data.id == invoiceId &&
+        data.idempotencyKey is string && data.idempotencyKey.size() <= 80 &&
+        isValidId(data.branchId) &&
+        (!('shiftId' in data) || (data.shiftId is string && data.shiftId.size() <= 64)) &&
+        data.invoiceNumber is string && data.invoiceNumber.size() <= 50 &&
+        data.docType in ['sale', 'purchase', 'sale_return', 'purchase_return'] &&
+        (!('originalInvoiceId' in data) || (data.originalInvoiceId is string && data.originalInvoiceId.size() <= 64)) &&
+        (!('partyId' in data) || (data.partyId is string && data.partyId.size() <= 64)) &&
+        (!('partyName' in data) || (data.partyName is string && data.partyName.size() <= 140)) &&
+        (!('partyPhone' in data) || (data.partyPhone is string && data.partyPhone.size() <= 30)) &&
+        data.currencyCode is string && data.currencyCode.size() <= 6 &&
+        isRateString(data.exchangeRateToOMR) &&
+        data.taxMode in ['inclusive', 'exclusive'] &&
+        (!('appliedRewardId' in data) || (data.appliedRewardId is string && data.appliedRewardId.size() <= 80)) &&
+        (!('rewardDiscountOMR' in data) || isOMRString(data.rewardDiscountOMR)) &&
+        (!('earnedRewardId' in data) || (data.earnedRewardId is string && data.earnedRewardId.size() <= 80)) &&
+        (!('earnedRewardOMR' in data) || isOMRString(data.earnedRewardOMR)) &&
+        (!('appliedGiftCardId' in data) || isValidId(data.appliedGiftCardId)) &&
+        (!('appliedGiftCardCode' in data) || (data.appliedGiftCardCode is string && data.appliedGiftCardCode.size() <= 40)) &&
+        (!('giftCardDiscountOMR' in data) || isOMRString(data.giftCardDiscountOMR)) &&
+        isOMRString(data.subtotalOMR) &&
+        isOMRString(data.vatAmountOMR) &&
+        isOMRString(data.totalOMR) &&
+        (!('totalForeign' in data) || isOMRString(data.totalForeign)) &&
+        isOMRString(data.cogsOMR) &&
+        data.paymentMethod in ['cash', 'bank', 'credit', 'split'] &&
+        (!('treasuryId' in data) || isValidId(data.treasuryId)) &&
+        (!('shippingFeeOMR' in data) || isOMRString(data.shippingFeeOMR)) &&
+        (!('shippingPaymentMethod' in data) || data.shippingPaymentMethod in ['cash', 'bank']) &&
+        (!('shippingTreasuryId' in data) || isValidId(data.shippingTreasuryId)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        (!('customTitle' in data) || (data.customTitle is string && data.customTitle.size() <= 120)) &&
+        data.status in ['confirmed', 'conflict_adjusted'] &&
+        (!('syncOrigin' in data) || data.syncOrigin in ['online', 'offline_queue']) &&
+        (data.createdBy == request.auth.uid || isCentralAdmin()) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40)) &&
+        (!('editCount' in data) || (data.editCount is int && data.editCount >= 0 && data.editCount <= 1000)) &&
+        (!('lastEditKey' in data) || (data.lastEditKey is string && data.lastEditKey.size() <= 80));
+    }
+
+    function isValidInvoiceLine(data, lineId) {
+      return data.keys().hasAll(['id', 'productId', 'productName', 'quantity', 'unitPriceOMR', 'taxRuleId', 'taxRatePercent', 'taxType', 'netOMR', 'vatOMR', 'totalOMR', 'fifoCostOMR']) &&
+        data.keys().hasOnly(['id', 'productId', 'productName', 'color', 'size', 'quantity', 'unitPriceOMR', 'taxRuleId', 'taxRatePercent', 'taxType', 'netOMR', 'vatOMR', 'totalOMR', 'fifoCostOMR']) &&
+        data.id == lineId &&
+        isValidId(data.productId) &&
+        data.productName is string && data.productName.size() <= 160 &&
+        (!('color' in data) || (data.color is string && data.color.size() <= 40)) &&
+        (!('size' in data) || (data.size is string && data.size.size() <= 20)) &&
+        isOMRString(data.quantity) &&
+        isOMRString(data.unitPriceOMR) &&
+        isValidId(data.taxRuleId) &&
+        isOMRString(data.taxRatePercent) &&
+        data.taxType in ['standard', 'zero_rated', 'exempt'] &&
+        isOMRString(data.netOMR) &&
+        isOMRString(data.vatOMR) &&
+        isOMRString(data.totalOMR) &&
+        isOMRString(data.fifoCostOMR);
+    }
+
+    function isValidJournalEntry(data, entryId) {
+      return data.keys().hasAll(['id', 'entryNumber', 'branchId', 'entryDate', 'description', 'sourceType', 'sourceDocId', 'status', 'totalDebitOMR', 'totalCreditOMR', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'entryNumber', 'branchId', 'entryDate', 'description', 'sourceType', 'sourceDocId', 'reversedEntryId', 'reversalReason', 'status', 'totalDebitOMR', 'totalCreditOMR', 'createdBy', 'createdAt']) &&
+        data.id == entryId &&
+        data.entryNumber is string && data.entryNumber.size() <= 50 &&
+        isValidId(data.branchId) &&
+        data.entryDate is string && data.entryDate.size() <= 30 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.sourceType in ['sale', 'purchase', 'sale_return', 'purchase_return', 'expense', 'payment', 'transfer', 'stocktake', 'stock_receipt', 'depreciation', 'shift_variance', 'reversal', 'manual'] &&
+        data.sourceDocId is string && data.sourceDocId.size() <= 64 &&
+        (!('reversedEntryId' in data) || (data.reversedEntryId is string && data.reversedEntryId.size() <= 64)) &&
+        (!('reversalReason' in data) || (data.reversalReason is string && data.reversalReason.size() <= 240)) &&
+        data.status in ['posted', 'reversed'] &&
+        isOMRString(data.totalDebitOMR) &&
+        isOMRString(data.totalCreditOMR) &&
+        data.totalDebitOMR == data.totalCreditOMR &&
+        (data.createdBy == request.auth.uid || isCentralAdmin()) &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidJournalLine(data, lineId) {
+      return data.keys().hasAll(['id', 'accountId', 'accountCode', 'accountName', 'debitOMR', 'creditOMR']) &&
+        data.keys().hasOnly(['id', 'accountId', 'accountCode', 'accountName', 'debitOMR', 'creditOMR', 'memo']) &&
+        data.id == lineId &&
+        isValidId(data.accountId) &&
+        data.accountCode is string && data.accountCode.size() <= 20 &&
+        data.accountName is string && data.accountName.size() <= 140 &&
+        isOMRString(data.debitOMR) &&
+        isOMRString(data.creditOMR) &&
+        (!('memo' in data) || (data.memo is string && data.memo.size() <= 200));
+    }
+
+    function isValidExpense(data, expenseId) {
+      return data.keys().hasAll(['id', 'idempotencyKey', 'branchId', 'treasuryId', 'expenseAccountId', 'amountNetOMR', 'vatAmountOMR', 'totalOMR', 'description', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'idempotencyKey', 'branchId', 'treasuryId', 'expenseAccountId', 'taxRuleId', 'amountNetOMR', 'vatAmountOMR', 'totalOMR', 'description', 'attachmentName', 'attachmentMimeType', 'attachmentSizeBytes', 'attachmentDataUrl', 'journalEntryId', 'createdBy', 'createdAt']) &&
+        data.id == expenseId &&
+        data.idempotencyKey is string && data.idempotencyKey.size() <= 80 &&
+        isValidId(data.branchId) &&
+        isValidId(data.treasuryId) &&
+        isValidId(data.expenseAccountId) &&
+        (!('taxRuleId' in data) || isValidId(data.taxRuleId)) &&
+        isOMRString(data.amountNetOMR) &&
+        isOMRString(data.vatAmountOMR) &&
+        isOMRString(data.totalOMR) &&
+        data.description is string && data.description.size() <= 240 &&
+        (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 160)) &&
+        (!('attachmentMimeType' in data) || (data.attachmentMimeType is string && data.attachmentMimeType.size() <= 80 && data.attachmentMimeType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])) &&
+        (!('attachmentSizeBytes' in data) || (data.attachmentSizeBytes is int && data.attachmentSizeBytes >= 0 && data.attachmentSizeBytes <= 500000)) &&
+        (!('attachmentDataUrl' in data) || (data.attachmentDataUrl is string && data.attachmentDataUrl.size() <= 660000 && data.attachmentDataUrl.matches('^data:(image/(jpeg|png|webp)|application/pdf);base64,.*'))) &&
+        (!('journalEntryId' in data) || (data.journalEntryId is string && data.journalEntryId.size() <= 64)) &&
+        data.createdBy == request.auth.uid &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidTreasury(data, treasuryId) {
+      return data.keys().hasAll(['id', 'branchId', 'treasuryType', 'name', 'accountId', 'balanceOMR', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'branchId', 'treasuryType', 'name', 'bankName', 'accountNumber', 'iban', 'notes', 'accountId', 'balanceOMR', 'updatedAt']) &&
+        data.id == treasuryId &&
+        isValidId(data.branchId) &&
+        data.treasuryType in ['cash', 'bank'] &&
+        data.name is string && data.name.size() <= 120 &&
+        (!('bankName' in data) || (data.bankName is string && data.bankName.size() <= 120)) &&
+        (!('accountNumber' in data) || (data.accountNumber is string && data.accountNumber.size() <= 60)) &&
+        (!('iban' in data) || (data.iban is string && data.iban.size() <= 60)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        isValidId(data.accountId) &&
+        isSignedOMRString(data.balanceOMR) &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidParty(data, partyId) {
+      return data.keys().hasAll(['id', 'branchId', 'partyType', 'name', 'balanceOMR', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'branchId', 'partyType', 'name', 'phone', 'taxNumber', 'balanceOMR', 'createdAt']) &&
+        data.id == partyId &&
+        isValidId(data.branchId) &&
+        data.partyType in ['customer', 'supplier'] &&
+        data.name is string && data.name.size() <= 140 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        (!('taxNumber' in data) || (data.taxNumber is string && data.taxNumber.size() <= 40)) &&
+        isSignedOMRString(data.balanceOMR) &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidOfflineQuota(data, quotaId) {
+      return data.keys().hasAll(['id', 'branchId', 'productId', 'allocatedOfflineQty', 'consumedOfflineQty', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'branchId', 'productId', 'allocatedOfflineQty', 'consumedOfflineQty', 'updatedAt']) &&
+        data.id == quotaId &&
+        isValidId(data.branchId) &&
+        isValidId(data.productId) &&
+        isOMRString(data.allocatedOfflineQty) &&
+        isOMRString(data.consumedOfflineQty) &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidBranchTransfer(data, transferId) {
+      return data.keys().hasAll(['id', 'transferNumber', 'fromBranchId', 'toBranchId', 'productId', 'quantity', 'totalCostOMR', 'status', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'transferNumber', 'fromBranchId', 'toBranchId', 'productId', 'color', 'size', 'quantity', 'totalCostOMR', 'status', 'createdBy', 'createdAt']) &&
+        data.id == transferId &&
+        data.transferNumber is string && data.transferNumber.size() <= 50 &&
+        isValidId(data.fromBranchId) &&
+        isValidId(data.toBranchId) &&
+        data.fromBranchId != data.toBranchId &&
+        isValidId(data.productId) &&
+        (!('color' in data) || (data.color is string && data.color.size() <= 40)) &&
+        (!('size' in data) || (data.size is string && data.size.size() <= 20)) &&
+        isOMRString(data.quantity) &&
+        isOMRString(data.totalCostOMR) &&
+        data.status == 'completed' &&
+        data.createdBy == request.auth.uid &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidSyncOperation(data, opId) {
+      return data.keys().hasAll(['id', 'branchId', 'userId', 'opType', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'branchId', 'userId', 'opType', 'status', 'conflictNote', 'createdAt']) &&
+        data.id == opId &&
+        isValidId(data.branchId) &&
+        data.userId == request.auth.uid &&
+        data.opType is string && data.opType.size() <= 40 &&
+        data.status in ['confirmed', 'conflict'] &&
+        (!('conflictNote' in data) || (data.conflictNote is string && data.conflictNote.size() <= 240)) &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidStockReceipt(data, receiptId) {
+      return data.keys().hasAll(['id', 'idempotencyKey', 'voucherNumber', 'branchId', 'status', 'totalQty', 'totalCostOMR', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'idempotencyKey', 'voucherNumber', 'branchId', 'status', 'supplierName', 'notes', 'totalQty', 'totalCostOMR', 'journalEntryId', 'createdBy', 'createdAt', 'updatedAt', 'deliveredAt']) &&
+        data.id == receiptId &&
+        data.idempotencyKey is string && data.idempotencyKey.size() <= 80 &&
+        data.voucherNumber is string && data.voucherNumber.size() <= 50 &&
+        isValidId(data.branchId) &&
+        data.status in ['draft', 'delivered'] &&
+        (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 140)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        isOMRString(data.totalQty) &&
+        isOMRString(data.totalCostOMR) &&
+        (!('journalEntryId' in data) || (data.journalEntryId is string && data.journalEntryId.size() <= 64)) &&
+        (data.createdBy == request.auth.uid || isCentralAdmin()) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        (!('deliveredAt' in data) || (data.deliveredAt is string && data.deliveredAt.size() <= 40));
+    }
+
+    function isValidStockReceiptLine(data, lineId) {
+      return data.keys().hasAll(['id', 'productId', 'productName', 'sku', 'quantity', 'unitCostOMR', 'lineCostOMR']) &&
+        data.keys().hasOnly(['id', 'productId', 'productName', 'sku', 'scannedBarcode', 'color', 'size', 'quantity', 'unitCostOMR', 'lineCostOMR']) &&
+        data.id == lineId &&
+        isValidId(data.productId) &&
+        data.productName is string && data.productName.size() <= 160 &&
+        data.sku is string && data.sku.size() <= 40 &&
+        (!('scannedBarcode' in data) || (data.scannedBarcode is string && data.scannedBarcode.size() <= 60)) &&
+        (!('color' in data) || (data.color is string && data.color.size() <= 40)) &&
+        (!('size' in data) || (data.size is string && data.size.size() <= 20)) &&
+        isOMRString(data.quantity) &&
+        isOMRString(data.unitCostOMR) &&
+        isOMRString(data.lineCostOMR);
+    }
+
+    function isValidLoyaltyConfig(data) {
+      return data.keys().hasAll(['enabled', 'minPurchaseOMR', 'rewardPercent', 'updatedAt']) &&
+        data.keys().hasOnly(['enabled', 'minPurchaseOMR', 'rewardPercent', 'updatedAt', 'updatedBy']) &&
+        data.enabled is bool &&
+        isOMRString(data.minPurchaseOMR) &&
+        isOMRString(data.rewardPercent) &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidSalesCommissionConfig(data) {
+      return data.keys().hasAll(['enabled', 'defaultPercent', 'monthlyTargetOMR', 'yearlyTargetOMR', 'updatedAt']) &&
+        data.keys().hasOnly(['enabled', 'defaultPercent', 'monthlyTargetOMR', 'yearlyTargetOMR', 'employeeOverrides', 'updatedAt', 'updatedBy']) &&
+        data.enabled is bool &&
+        isOMRString(data.defaultPercent) &&
+        isOMRString(data.monthlyTargetOMR) &&
+        isOMRString(data.yearlyTargetOMR) &&
+        (!('employeeOverrides' in data) || (data.employeeOverrides is map && data.employeeOverrides.size() <= 200)) &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidCustomerReward(data, rewardId) {
+      return data.keys().hasAll(['id', 'branchId', 'partyId', 'sourceInvoiceId', 'sourceInvoiceNumber', 'qualifyingTotalOMR', 'rewardPercent', 'amountOMR', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'branchId', 'partyId', 'partyName', 'sourceInvoiceId', 'sourceInvoiceNumber', 'qualifyingTotalOMR', 'rewardPercent', 'amountOMR', 'status', 'redeemedInvoiceId', 'redeemedInvoiceNumber', 'redeemedAt', 'createdAt']) &&
+        data.id == rewardId &&
+        isValidId(data.branchId) &&
+        isValidId(data.partyId) &&
+        (!('partyName' in data) || (data.partyName is string && data.partyName.size() <= 140)) &&
+        isValidId(data.sourceInvoiceId) &&
+        data.sourceInvoiceNumber is string && data.sourceInvoiceNumber.size() <= 50 &&
+        isOMRString(data.qualifyingTotalOMR) &&
+        isOMRString(data.rewardPercent) &&
+        isOMRString(data.amountOMR) &&
+        data.status in ['available', 'redeemed', 'cancelled'] &&
+        (!('redeemedInvoiceId' in data) || (data.redeemedInvoiceId is string && data.redeemedInvoiceId.size() <= 80)) &&
+        (!('redeemedInvoiceNumber' in data) || (data.redeemedInvoiceNumber is string && data.redeemedInvoiceNumber.size() <= 50)) &&
+        (!('redeemedAt' in data) || (data.redeemedAt is string && data.redeemedAt.size() <= 40)) &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidCompanyProfile(data) {
+      return data.keys().hasAll(['companyName', 'showLogoOnReceipt']) &&
+        data.keys().hasOnly(['companyName', 'headerNote', 'logoDataUrl', 'vatNumber', 'phone', 'footerNote', 'showLogoOnReceipt', 'updatedAt', 'updatedBy']) &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 140 &&
+        (!('headerNote' in data) || (data.headerNote is string && data.headerNote.size() <= 240)) &&
+        (!('logoDataUrl' in data) || (data.logoDataUrl is string && data.logoDataUrl.size() <= 200000 && data.logoDataUrl.matches('^(https?://|/|data:image/(png|jpeg|jpg|webp|gif|svg\\+xml)[;,]).*'))) &&
+        (!('vatNumber' in data) || (data.vatNumber is string && data.vatNumber.size() <= 40)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('footerNote' in data) || (data.footerNote is string && data.footerNote.size() <= 300)) &&
+        data.showLogoOnReceipt is bool &&
+        (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidRegisterShift(data, shiftId) {
+      return data.keys().hasAll(['id', 'branchId', 'registerName', 'cashierId', 'cashierName', 'openedAt', 'openingCashOMR', 'expectedCashOMR', 'totalSalesOMR', 'totalReturnsOMR', 'salesCount', 'status']) &&
+        data.keys().hasOnly(['id', 'branchId', 'registerName', 'cashierId', 'cashierName', 'openedAt', 'closedAt', 'openingCashOMR', 'expectedCashOMR', 'countedCashOMR', 'varianceOMR', 'totalSalesOMR', 'totalReturnsOMR', 'salesCount', 'status']) &&
+        data.id == shiftId &&
+        isValidId(data.branchId) &&
+        data.registerName is string && data.registerName.size() >= 1 && data.registerName.size() <= 120 &&
+        data.cashierId is string && data.cashierId.size() >= 1 && data.cashierId.size() <= 128 &&
+        data.cashierName is string && data.cashierName.size() <= 120 &&
+        data.openedAt is string && data.openedAt.size() <= 40 &&
+        (!('closedAt' in data) || (data.closedAt is string && data.closedAt.size() <= 40)) &&
+        isOMRString(data.openingCashOMR) &&
+        isSignedOMRString(data.expectedCashOMR) &&
+        (!('countedCashOMR' in data) || isOMRString(data.countedCashOMR)) &&
+        (!('varianceOMR' in data) || isSignedOMRString(data.varianceOMR)) &&
+        isOMRString(data.totalSalesOMR) &&
+        isOMRString(data.totalReturnsOMR) &&
+        data.salesCount is int && data.salesCount >= 0 && data.salesCount <= 1000000 &&
+        data.status in ['open', 'closed'];
+    }
+
+    function isValidStocktakeRecord(data, stocktakeId) {
+      return data.keys().hasAll(['id', 'idempotencyKey', 'branchId', 'productId', 'productName', 'bookQty', 'countedQty', 'varianceQty', 'varianceCostOMR', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'idempotencyKey', 'branchId', 'productId', 'productName', 'color', 'size', 'bookQty', 'countedQty', 'varianceQty', 'varianceCostOMR', 'journalEntryId', 'notes', 'createdBy', 'createdAt']) &&
+        data.id == stocktakeId &&
+        data.idempotencyKey is string && data.idempotencyKey.size() <= 80 &&
+        isValidId(data.branchId) &&
+        isValidId(data.productId) &&
+        data.productName is string && data.productName.size() <= 160 &&
+        (!('color' in data) || (data.color is string && data.color.size() <= 40)) &&
+        (!('size' in data) || (data.size is string && data.size.size() <= 20)) &&
+        isSignedOMRString(data.bookQty) &&
+        isOMRString(data.countedQty) &&
+        isSignedOMRString(data.varianceQty) &&
+        isSignedOMRString(data.varianceCostOMR) &&
+        (!('journalEntryId' in data) || (data.journalEntryId is string && data.journalEntryId.size() <= 64)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        (data.createdBy == request.auth.uid || isCentralAdmin()) &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidFixedAsset(data, assetId) {
+      return data.keys().hasAll(['id', 'branchId', 'assetCode', 'name', 'category', 'acquisitionDate', 'costOMR', 'salvageValueOMR', 'usefulLifeMonths', 'accumulatedDepOMR', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'branchId', 'assetCode', 'name', 'category', 'acquisitionDate', 'costOMR', 'salvageValueOMR', 'usefulLifeMonths', 'accumulatedDepOMR', 'status', 'createdAt']) &&
+        data.id == assetId &&
+        isValidId(data.branchId) &&
+        data.assetCode is string && data.assetCode.size() >= 1 && data.assetCode.size() <= 40 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.category is string && data.category.size() <= 80 &&
+        data.acquisitionDate is string && data.acquisitionDate.size() <= 20 &&
+        isOMRString(data.costOMR) &&
+        isOMRString(data.salvageValueOMR) &&
+        data.usefulLifeMonths is int && data.usefulLifeMonths >= 1 && data.usefulLifeMonths <= 1200 &&
+        isOMRString(data.accumulatedDepOMR) &&
+        data.status in ['active', 'fully_depreciated'] &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidGiftCard(data, cardId) {
+      return data.keys().hasAll(['id', 'code', 'branchId', 'customerName', 'customerPhone', 'normalizedPhone', 'currencyCode', 'initialBalanceOMR', 'totalToppedUpOMR', 'totalRedeemedOMR', 'balanceOMR', 'status', 'issuedAt', 'expiresAt', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'code', 'serialNumber', 'branchId', 'customerId', 'customerName', 'customerPhone', 'normalizedPhone', 'currencyCode', 'initialBalanceOMR', 'totalToppedUpOMR', 'totalRedeemedOMR', 'balanceOMR', 'status', 'issuedAt', 'expiresAt', 'note', 'message', 'createdBy', 'createdByName', 'createdAt', 'updatedAt']) &&
+        data.id == cardId &&
+        data.code is string && data.code.size() >= 3 && data.code.size() <= 40 && data.code.matches('^[A-Za-z0-9\\-_]+$') &&
+        (!('serialNumber' in data) || (data.serialNumber is string && data.serialNumber.size() >= 1 && data.serialNumber.size() <= 40 && data.serialNumber.matches('^[A-Za-z0-9\\-_]+$'))) &&
+        isValidId(data.branchId) &&
+        (!('customerId' in data) || isValidId(data.customerId)) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 140 &&
+        data.customerPhone is string && data.customerPhone.size() >= 4 && data.customerPhone.size() <= 30 &&
+        data.normalizedPhone is string && data.normalizedPhone.size() >= 4 && data.normalizedPhone.size() <= 30 &&
+        data.currencyCode is string && data.currencyCode.size() >= 3 && data.currencyCode.size() <= 6 &&
+        isOMRString(data.initialBalanceOMR) &&
+        data.initialBalanceOMR != '0.000' &&
+        isOMRString(data.totalToppedUpOMR) &&
+        isOMRString(data.totalRedeemedOMR) &&
+        isOMRString(data.balanceOMR) &&
+        data.status in ['active', 'depleted', 'disabled'] &&
+        data.issuedAt is string && data.issuedAt.size() <= 40 &&
+        data.expiresAt is string && data.expiresAt.size() <= 40 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 400)) &&
+        (!('message' in data) || (data.message is string && data.message.size() <= 400)) &&
+        (data.createdBy == request.auth.uid || isCentralAdmin()) &&
+        (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120)) &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidGiftCardTransaction(data, txId, cardId) {
+      return data.keys().hasAll(['id', 'cardId', 'branchId', 'type', 'amountOMR', 'balanceAfterOMR', 'performedBy', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'cardId', 'branchId', 'type', 'amountOMR', 'balanceAfterOMR', 'invoiceId', 'invoiceNumber', 'note', 'performedBy', 'performedByName', 'createdAt']) &&
+        data.id == txId &&
+        data.cardId == cardId &&
+        isValidId(data.branchId) &&
+        data.type in ['issue', 'topup', 'redeem', 'refund', 'extend', 'disable', 'enable'] &&
+        isOMRString(data.amountOMR) &&
+        isOMRString(data.balanceAfterOMR) &&
+        (!('invoiceId' in data) || (data.invoiceId is string && data.invoiceId.size() <= 128)) &&
+        (!('invoiceNumber' in data) || (data.invoiceNumber is string && data.invoiceNumber.size() <= 50)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 400)) &&
+        (data.performedBy == request.auth.uid || isCentralAdmin()) &&
+        (!('performedByName' in data) || (data.performedByName is string && data.performedByName.size() <= 120)) &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. System, Authentication & Access Control Collections
+    // -------------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isCentralAdmin());
+      allow list: if isCentralAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming(), userId) && (
+        isCentralAdmin() ||
+        (request.auth.uid == userId &&
+         !('passwordHash' in incoming()) &&
+         !('passwordSalt' in incoming()) &&
+         !('passwordUpdatedAt' in incoming()) &&
+         matchesUserAssignment(incoming()))
+      );
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming(), userId) && (
+        isCentralAdmin() ||
+        (request.auth.uid == userId &&
+         existing().active == true &&
+         incoming().uid == existing().uid &&
+         incoming().role == existing().role &&
+         incoming().branchId == existing().branchId &&
+         incoming().createdAt == existing().createdAt &&
+         (incoming().email == existing().email || incoming().email == request.auth.token.email) &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email']))
+      );
+      allow delete: if isCentralAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    match /userAssignments/{assignId} {
+      allow get: if isSignedIn() && isValidId(assignId) && (
+        isCentralAdmin() ||
+        resource == null ||
+        existing().email == request.auth.token.email
+      );
+      allow list: if isCentralAdmin();
+      allow create, update: if isCentralAdmin() && isValidId(assignId) && isValidUserAssignment(incoming(), assignId);
+      allow delete: if isCentralAdmin() && isValidId(assignId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Central Settings Singletons
+    // -------------------------------------------------------------------------
+    match /settings/loyalty {
+      allow get: if isActiveMember();
+      allow list: if false;
+      allow create, update: if isCentralAdmin() && isValidLoyaltyConfig(incoming());
+      allow delete: if false;
+    }
+
+    match /settings/salesCommission {
+      allow get: if isActiveMember();
+      allow list: if false;
+      allow create, update: if isCentralAdmin() && isValidSalesCommissionConfig(incoming());
+      allow delete: if false;
+    }
+
+    match /settings/companyProfile {
+      allow get: if isActiveMember();
+      allow list: if false;
+      allow create, update: if isCentralAdmin() && isValidCompanyProfile(incoming());
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Central Master Data Collections
+    // -------------------------------------------------------------------------
+    match /branches/{branchId} {
+      allow get: if isActiveMember() && isValidId(branchId);
+      allow list: if isActiveMember();
+      allow create: if isCentralAdmin() && isValidId(branchId) && isValidBranch(incoming(), branchId);
+      allow update: if isCentralAdmin() && isValidId(branchId) && isValidBranch(incoming(), branchId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isCentralAdmin() && isValidId(branchId);
+    }
+
+    match /taxRules/{ruleId} {
+      allow get: if isActiveMember() && isValidId(ruleId);
+      allow list: if isActiveMember();
+      allow create, update: if isCentralAdmin() && isValidId(ruleId) && isValidTaxRule(incoming(), ruleId);
+      allow delete: if false;
+    }
+
+    match /products/{productId} {
+      allow get: if isActiveMember() && isValidId(productId);
+      allow list: if isActiveMember();
+      allow create, update: if isCentralAdmin() && isValidId(productId) && isValidProduct(incoming(), productId);
+      allow delete: if isCentralAdmin() && isValidId(productId);
+    }
+
+    match /currencies/{currencyId} {
+      allow get: if isActiveMember() && isValidId(currencyId);
+      allow list: if isActiveMember();
+      allow create, update: if isCentralAdmin() && isValidId(currencyId) && isValidCurrency(incoming(), currencyId);
+      allow delete: if false;
+    }
+
+    match /accounts/{accountId} {
+      allow get: if isActiveMember() && isValidId(accountId);
+      allow list: if isActiveMember();
+      allow create: if isCentralAdmin() && isValidId(accountId) && isValidAccount(incoming(), accountId);
+      allow update: if isCentralAdmin() && isValidId(accountId) && isValidAccount(incoming(), accountId) &&
+        incoming().id == existing().id &&
+        incoming().isSystem == existing().isSystem &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isCentralAdmin() && isValidId(accountId) && existing().isSystem == false;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. Branch-Scoped Operational & Financial Collections
+    // -------------------------------------------------------------------------
+    match /inventoryLayers/{layerId} {
+      allow get: if isValidId(layerId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(layerId) && isValidInventoryLayer(incoming(), layerId) && hasBranchAccess(incoming().branchId);
+      allow update: if isValidId(layerId) && isValidInventoryLayer(incoming(), layerId) &&
+        hasBranchAccess(existing().branchId) &&
+        incoming().branchId == existing().branchId &&
+        incoming().productId == existing().productId &&
+        incoming().unitCostOMR == existing().unitCostOMR &&
+        incoming().originalUnitCostOMR == existing().originalUnitCostOMR &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['remainingQty']);
+      allow delete: if isCentralAdmin() && isValidId(layerId);
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(invoiceId) && isValidInvoice(incoming(), invoiceId) && hasBranchAccess(incoming().branchId);
+      allow update: if isValidId(invoiceId) && isValidInvoice(incoming(), invoiceId) &&
+        hasBranchAccess(existing().branchId) &&
+        incoming().id == existing().id &&
+        incoming().branchId == existing().branchId &&
+        incoming().idempotencyKey == existing().idempotencyKey &&
+        incoming().invoiceNumber == existing().invoiceNumber &&
+        incoming().docType == existing().docType &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isCentralAdmin() && isValidId(invoiceId);
+
+      match /lines/{lineId} {
+        allow get: if isValidId(invoiceId) && isValidId(lineId) &&
+          hasBranchAccess(get(/databases/$(database)/documents/invoices/$(invoiceId)).data.branchId);
+        allow list: if isSignedIn() &&
+          hasBranchAccess(get(/databases/$(database)/documents/invoices/$(invoiceId)).data.branchId);
+        allow create: if isValidId(invoiceId) && isValidId(lineId) &&
+          isValidInvoiceLine(incoming(), lineId) &&
+          hasBranchAccess(getAfter(/databases/$(database)/documents/invoices/$(invoiceId)).data.branchId);
+        allow update: if false;
+        allow delete: if isValidId(invoiceId) && isValidId(lineId) &&
+          hasBranchAccess(get(/databases/$(database)/documents/invoices/$(invoiceId)).data.branchId);
+      }
+    }
+
+    match /journalEntries/{entryId} {
+      allow get: if isValidId(entryId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(entryId) && isValidJournalEntry(incoming(), entryId) &&
+        hasBranchAccess(incoming().branchId) &&
+        incoming().status == 'posted';
+      allow update: if isValidId(entryId) && isValidJournalEntry(incoming(), entryId) &&
+        hasBranchAccess(existing().branchId) &&
+        existing().status == 'posted' &&
+        incoming().status == 'reversed' &&
+        incoming().totalDebitOMR == existing().totalDebitOMR &&
+        incoming().totalCreditOMR == existing().totalCreditOMR &&
+        incoming().branchId == existing().branchId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if false;
+
+      match /lines/{lineId} {
+        allow get: if isValidId(entryId) && isValidId(lineId) &&
+          hasBranchAccess(get(/databases/$(database)/documents/journalEntries/$(entryId)).data.branchId);
+        allow list: if isSignedIn() &&
+          hasBranchAccess(get(/databases/$(database)/documents/journalEntries/$(entryId)).data.branchId);
+        allow create: if isValidId(entryId) && isValidId(lineId) &&
+          isValidJournalLine(incoming(), lineId) &&
+          hasBranchAccess(getAfter(/databases/$(database)/documents/journalEntries/$(entryId)).data.branchId);
+        allow update, delete: if false;
+      }
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(expenseId) && isValidExpense(incoming(), expenseId) && hasBranchAccess(incoming().branchId);
+      allow update, delete: if false;
+    }
+
+    match /treasuries/{treasuryId} {
+      allow get: if isValidId(treasuryId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isCentralAdmin() && isValidId(treasuryId) && isValidTreasury(incoming(), treasuryId);
+      allow update: if isValidId(treasuryId) && isValidTreasury(incoming(), treasuryId) && (
+        (isCentralAdmin() && incoming().id == existing().id) ||
+        (hasBranchAccess(existing().branchId) &&
+          incoming().branchId == existing().branchId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['balanceOMR', 'updatedAt']))
+      );
+      allow delete: if isCentralAdmin() && isValidId(treasuryId);
+    }
+
+    match /parties/{partyId} {
+      allow get: if isValidId(partyId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(partyId) && isValidParty(incoming(), partyId) && hasBranchAccess(incoming().branchId);
+      allow update: if isValidId(partyId) && isValidParty(incoming(), partyId) &&
+        hasBranchAccess(existing().branchId) &&
+        incoming().id == existing().id &&
+        incoming().branchId == existing().branchId &&
+        incoming().partyType == existing().partyType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['balanceOMR', 'name', 'phone', 'taxNumber']);
+      allow delete: if isCentralAdmin() && isValidId(partyId);
+    }
+
+    match /branchOfflineQuotas/{quotaId} {
+      allow get: if isValidId(quotaId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isCentralAdmin() && isValidId(quotaId) && isValidOfflineQuota(incoming(), quotaId);
+      allow update: if isValidId(quotaId) && isValidOfflineQuota(incoming(), quotaId) && (
+        (isCentralAdmin() &&
+          incoming().id == existing().id &&
+          incoming().branchId == existing().branchId &&
+          incoming().productId == existing().productId) ||
+        (hasBranchAccess(existing().branchId) &&
+          incoming().id == existing().id &&
+          incoming().branchId == existing().branchId &&
+          incoming().productId == existing().productId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['consumedOfflineQty', 'updatedAt']))
+      );
+      allow delete: if isCentralAdmin() && isValidId(quotaId);
+    }
+
+    match /branchTransfers/{transferId} {
+      allow get: if isValidId(transferId) && (hasBranchAccess(existing().fromBranchId) || hasBranchAccess(existing().toBranchId));
+      allow list: if hasListBranchAccess(resource.data.fromBranchId) || hasListBranchAccess(resource.data.toBranchId);
+      allow create: if isValidId(transferId) && isValidBranchTransfer(incoming(), transferId) &&
+        hasBranchAccess(incoming().fromBranchId) &&
+        exists(/databases/$(database)/documents/branches/$(incoming().toBranchId));
+      allow update, delete: if false;
+    }
+
+    match /stockReceipts/{receiptId} {
+      allow get: if isValidId(receiptId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(receiptId) && isValidStockReceipt(incoming(), receiptId) && hasBranchAccess(incoming().branchId);
+      allow update: if isValidId(receiptId) && isValidStockReceipt(incoming(), receiptId) &&
+        hasBranchAccess(existing().branchId) &&
+        existing().status == 'draft' &&
+        incoming().id == existing().id &&
+        incoming().branchId == existing().branchId &&
+        incoming().voucherNumber == existing().voucherNumber &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'idempotencyKey',
+          'status',
+          'supplierName',
+          'notes',
+          'totalQty',
+          'totalCostOMR',
+          'journalEntryId',
+          'updatedAt',
+          'deliveredAt'
+        ]);
+      allow delete: if isValidId(receiptId) && hasBranchAccess(existing().branchId) && existing().status == 'draft';
+
+      match /lines/{lineId} {
+        allow get: if isValidId(receiptId) && isValidId(lineId) &&
+          hasBranchAccess(get(/databases/$(database)/documents/stockReceipts/$(receiptId)).data.branchId);
+        allow list: if isSignedIn() &&
+          hasBranchAccess(get(/databases/$(database)/documents/stockReceipts/$(receiptId)).data.branchId);
+        allow create: if isValidId(receiptId) && isValidId(lineId) &&
+          isValidStockReceiptLine(incoming(), lineId) &&
+          hasBranchAccess(getAfter(/databases/$(database)/documents/stockReceipts/$(receiptId)).data.branchId) &&
+          (!exists(/databases/$(database)/documents/stockReceipts/$(receiptId)) ||
+           get(/databases/$(database)/documents/stockReceipts/$(receiptId)).data.status == 'draft');
+        allow update: if isValidId(receiptId) && isValidId(lineId) &&
+          isValidStockReceiptLine(incoming(), lineId) &&
+          hasBranchAccess(get(/databases/$(database)/documents/stockReceipts/$(receiptId)).data.branchId) &&
+          get(/databases/$(database)/documents/stockReceipts/$(receiptId)).data.status == 'draft';
+        allow delete: if isValidId(receiptId) && isValidId(lineId) &&
+          hasBranchAccess(get(/databases/$(database)/documents/stockReceipts/$(receiptId)).data.branchId) &&
+          get(/databases/$(database)/documents/stockReceipts/$(receiptId)).data.status == 'draft';
+      }
+    }
+
+    match /customerRewards/{rewardId} {
+      allow get: if isValidId(rewardId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(rewardId) && isValidCustomerReward(incoming(), rewardId) &&
+        hasBranchAccess(incoming().branchId) &&
+        incoming().status == 'available';
+      allow update: if isValidId(rewardId) && isValidCustomerReward(incoming(), rewardId) &&
+        hasBranchAccess(existing().branchId) &&
+        incoming().id == existing().id &&
+        incoming().branchId == existing().branchId &&
+        incoming().partyId == existing().partyId &&
+        incoming().sourceInvoiceId == existing().sourceInvoiceId &&
+        incoming().amountOMR == existing().amountOMR &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'redeemedInvoiceId', 'redeemedInvoiceNumber', 'redeemedAt']) &&
+        (
+          (existing().status == 'available' && incoming().status in ['redeemed', 'cancelled']) ||
+          (isCentralAdmin() && existing().status == 'redeemed' && incoming().status == 'available')
+        );
+      allow delete: if isCentralAdmin() && isValidId(rewardId);
+    }
+
+    match /registerShifts/{shiftId} {
+      allow get: if isValidId(shiftId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(shiftId) && isValidRegisterShift(incoming(), shiftId) &&
+        hasBranchAccess(incoming().branchId) &&
+        incoming().status == 'open' &&
+        incoming().salesCount == 0 &&
+        incoming().totalSalesOMR == '0.000' &&
+        incoming().totalReturnsOMR == '0.000' &&
+        incoming().expectedCashOMR == incoming().openingCashOMR;
+      allow update: if isValidId(shiftId) && isValidRegisterShift(incoming(), shiftId) &&
+        hasBranchAccess(existing().branchId) &&
+        existing().status == 'open' &&
+        incoming().id == existing().id &&
+        incoming().branchId == existing().branchId &&
+        incoming().cashierId == existing().cashierId &&
+        incoming().openedAt == existing().openedAt &&
+        incoming().openingCashOMR == existing().openingCashOMR &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'expectedCashOMR',
+          'totalSalesOMR',
+          'totalReturnsOMR',
+          'salesCount',
+          'closedAt',
+          'countedCashOMR',
+          'varianceOMR',
+          'status'
+        ]);
+      allow delete: if false;
+    }
+
+    match /stocktakes/{stocktakeId} {
+      allow get: if isValidId(stocktakeId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(stocktakeId) && isValidStocktakeRecord(incoming(), stocktakeId) && hasBranchAccess(incoming().branchId);
+      allow update, delete: if false;
+    }
+
+    match /fixedAssets/{assetId} {
+      allow get: if isValidId(assetId) && hasBranchAccess(existing().branchId);
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isCentralAdmin() && isValidId(assetId) && isValidFixedAsset(incoming(), assetId);
+      allow update: if isValidId(assetId) && isValidFixedAsset(incoming(), assetId) &&
+        hasBranchAccess(existing().branchId) &&
+        incoming().id == existing().id &&
+        incoming().branchId == existing().branchId &&
+        incoming().assetCode == existing().assetCode &&
+        incoming().costOMR == existing().costOMR &&
+        incoming().salvageValueOMR == existing().salvageValueOMR &&
+        incoming().usefulLifeMonths == existing().usefulLifeMonths &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['accumulatedDepOMR', 'status']);
+      allow delete: if isCentralAdmin() && isValidId(assetId);
+    }
+
+    match /giftCards/{cardId} {
+      allow get: if isValidId(cardId) && canViewGiftCards();
+      allow list: if canViewGiftCards();
+      allow create: if isValidId(cardId) && isValidGiftCard(incoming(), cardId) &&
+        canManageGiftCards() &&
+        incoming().branchId == 'global' &&
+        incoming().totalToppedUpOMR == '0.000' &&
+        incoming().totalRedeemedOMR == '0.000' &&
+        incoming().balanceOMR == incoming().initialBalanceOMR &&
+        incoming().status == 'active' &&
+        incoming().expiresAt >= incoming().issuedAt;
+      allow update: if isValidId(cardId) && isValidGiftCard(incoming(), cardId) && (
+        (canManageGiftCards() &&
+          incoming().id == existing().id &&
+          incoming().code == existing().code &&
+          incoming().get('serialNumber', '') == existing().get('serialNumber', '') &&
+          incoming().branchId == existing().branchId &&
+          incoming().initialBalanceOMR == existing().initialBalanceOMR &&
+          incoming().issuedAt == existing().issuedAt &&
+          incoming().createdBy == existing().createdBy &&
+          incoming().get('createdByName', '') == existing().get('createdByName', '') &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().currencyCode == existing().currencyCode &&
+          incoming().expiresAt >= incoming().issuedAt &&
+          ((incoming().balanceOMR == '0.000' && incoming().status in ['depleted', 'disabled']) ||
+           (incoming().balanceOMR != '0.000' && incoming().status in ['active', 'disabled']))) ||
+        (canRedeemGiftCards() &&
+          existing().status in ['active', 'depleted'] &&
+          incoming().status in ['active', 'depleted'] &&
+          incoming().id == existing().id &&
+          incoming().code == existing().code &&
+          incoming().branchId == existing().branchId &&
+          ((incoming().balanceOMR == '0.000' && incoming().status == 'depleted') ||
+           (incoming().balanceOMR != '0.000' && incoming().status == 'active')) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['balanceOMR', 'totalRedeemedOMR', 'status', 'updatedAt']))
+      );
+      allow delete: if isValidId(cardId) && canManageGiftCards();
+
+      match /transactions/{txId} {
+        allow get: if isValidId(cardId) && isValidId(txId) && canViewGiftCards();
+        allow list: if canViewGiftCards();
+        allow create: if isValidId(cardId) && isValidId(txId) &&
+          isValidGiftCardTransaction(incoming(), txId, cardId) &&
+          existsAfter(/databases/$(database)/documents/giftCards/$(cardId)) && (
+            canManageGiftCards() ||
+            (canRedeemGiftCards() &&
+              incoming().type in ['redeem', 'refund'] &&
+              hasBranchAccess(incoming().branchId))
+          );
+        allow update: if false;
+        allow delete: if isValidId(cardId) && isValidId(txId) && canManageGiftCards();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Idempotent Offline Sync Ledger
+    // -------------------------------------------------------------------------
+    match /syncOperations/{opId} {
+      allow get: if isSignedIn() && isValidId(opId) && (resource == null || hasBranchAccess(existing().branchId));
+      allow list: if hasListBranchAccess(resource.data.branchId);
+      allow create: if isValidId(opId) && isValidSyncOperation(incoming(), opId) && hasBranchAccess(incoming().branchId);
+      allow update, delete: if false;
+    }
+  }
+}

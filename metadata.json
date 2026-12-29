@@ -1,0 +1,6 @@
+{
+  "name": "TURTLE ERP",
+  "description": "نظام تخطيط موارد المؤسسات بنهج العمل دون إنترنت مع تقييم FIFO، محرك ضريبة القيمة المضافة العُمانية، والمحاسبة المزدوجة بعملة الريال العُماني (OMR).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
