@@ -235,7 +235,7 @@ export const AR_TO_EN_EXACT: Record<string, string> = {
   'إظهار كلمة المرور': 'Show password',
   'يتم إنشاء أسماء الدخول وكلمات المرور وتحديد الصلاحيات حصرياً عن طريق مدير النظام.':
     'User accounts, passwords, and permissions are managed exclusively by the System Admin.',
-  'دخول مدير النظام (Google)': 'System Admin Sign-In (Google)',
+  'تسجيل الدخول بحساب Google': 'Sign In with Google',
   'جاري التحقق...': 'Verifying...',
   'تسجيل الدخول': 'Sign In',
   'تسجيل الخروج من هذا الحساب': 'Sign out of this account',

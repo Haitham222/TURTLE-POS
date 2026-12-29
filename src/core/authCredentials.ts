@@ -144,6 +144,10 @@ export function getUserLoginIdentifier(user: Pick<UserProfile, 'username' | 'ema
   return (user.username?.trim() || user.email?.trim() || '').toLowerCase();
 }
 
+export function getAssignmentKey(user: Pick<UserProfile, 'username' | 'email'>): string {
+  return (user.email?.trim() || user.username?.trim() || '').toLowerCase();
+}
+
 export function findUserByIdentifier(users: UserProfile[], identifier: string): UserProfile | undefined {
   const norm = normalizeUsername(identifier);
   if (!norm) return undefined;

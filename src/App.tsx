@@ -34,7 +34,7 @@ import {
   SUBCOLLECTIONS,
 } from './lib/dbSchema.ts';
 import { DEFAULT_CHART_OF_ACCOUNTS } from './core/accountingEngine.ts';
-import { getUserLoginIdentifier, isSessionAuthorized } from './core/authCredentials.ts';
+import { getAssignmentKey, getUserLoginIdentifier, isSessionAuthorized } from './core/authCredentials.ts';
 import { DEFAULT_COMPANY_LOGO_URL, resolveCompanyLogoUrl } from './core/branding.ts';
 import { formatPhoneClean, normalizePhoneForSearch } from './core/customerUtils.ts';
 import { addOMR, d, subOMR, toOMR, toQty, toRate } from './core/decimal.ts';
@@ -2267,7 +2267,7 @@ export default function App() {
               const updatedUser = next.users.find((u) => u.uid === oldUser.uid);
               if (!updatedUser) return [];
               const prunedIds = updatedUser.allowedBranchIds ?? [updatedUser.branchId];
-              const assignId = emailToAssignmentId(getUserLoginIdentifier(updatedUser));
+              const assignId = emailToAssignmentId(getAssignmentKey(updatedUser));
               return [
                 updateDoc(doc(db, 'users', updatedUser.uid), { allowedBranchIds: prunedIds }),
                 updateDoc(doc(db, 'userAssignments', assignId), {
@@ -3125,7 +3125,8 @@ export default function App() {
     };
 
     const prevUser = snapshot.users.find((u) => u.uid === normalizedUser.uid);
-    const prevAssignId = prevUser ? emailToAssignmentId(getUserLoginIdentifier(prevUser)) : null;
+    const prevAssignId = prevUser ? emailToAssignmentId(getAssignmentKey(prevUser)) : null;
+    const prevLegacyAssignId = prevUser ? emailToAssignmentId(getUserLoginIdentifier(prevUser)) : null;
 
     const next = structuredClone(snapshot);
     if (isNew) {
@@ -3143,12 +3144,15 @@ export default function App() {
     }
 
     if (isOnline && authUser) {
-      const loginIdentifier = getUserLoginIdentifier(normalizedUser);
-      const assignId = emailToAssignmentId(loginIdentifier);
+      const assignKey = getAssignmentKey(normalizedUser);
+      const assignId = emailToAssignmentId(assignKey);
 
-      if (prevAssignId && prevAssignId !== assignId) {
+      const staleIds = new Set<string>();
+      if (prevAssignId && prevAssignId !== assignId) staleIds.add(prevAssignId);
+      if (prevLegacyAssignId && prevLegacyAssignId !== assignId) staleIds.add(prevLegacyAssignId);
+      for (const staleId of staleIds) {
         try {
-          await deleteDoc(doc(db, 'userAssignments', prevAssignId));
+          await deleteDoc(doc(db, 'userAssignments', staleId));
         } catch {
           // Ignore cleanup failure if doc did not exist
         }
@@ -3222,11 +3226,16 @@ export default function App() {
     }
 
     if (isOnline && authUser) {
-      const assignId = emailToAssignmentId(getUserLoginIdentifier(target));
-      await Promise.all([
+      const assignId = emailToAssignmentId(getAssignmentKey(target));
+      const legacyAssignId = emailToAssignmentId(getUserLoginIdentifier(target));
+      const deletes = [
         deleteDoc(doc(db, 'userAssignments', assignId)),
         deleteDoc(doc(db, 'users', uid)),
-      ]);
+      ];
+      if (legacyAssignId !== assignId) {
+        deletes.push(deleteDoc(doc(db, 'userAssignments', legacyAssignId)).catch(() => {}));
+      }
+      await Promise.all(deletes);
     }
   };
 
@@ -3250,7 +3259,7 @@ export default function App() {
       void storageRef.current.saveSnapshot(nextSnap);
       setSnapshot(nextSnap);
       if (isOnline && authUser && activeRole === 'central_admin' && !previewUserId) {
-        const assignId = emailToAssignmentId(getUserLoginIdentifier(upgradedUser));
+        const assignId = emailToAssignmentId(getAssignmentKey(upgradedUser));
         void setDoc(
           doc(db, 'userAssignments', assignId),
           {

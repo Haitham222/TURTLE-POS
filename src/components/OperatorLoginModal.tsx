@@ -239,8 +239,8 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({
 
           <div className="text-[11px] text-slate-500 leading-relaxed">
             {t(
-              'يتم إنشاء أسماء الدخول وكلمات المرور وتحديد الصلاحيات حصرياً عن طريق مدير النظام.',
-              'User accounts, passwords, and permissions are managed exclusively by the System Admin.',
+              'للمستخدمين والموظفين المصرح لهم: سجّل الدخول بحساب Google المسجل لدى الإدارة أو باسم المستخدم وكلمة المرور على الجهاز المفعّل.',
+              'Authorized users and staff: sign in with your registered Google account or with your username and password on an activated device.',
             )}
           </div>
 
@@ -252,7 +252,7 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                {t('دخول مدير النظام (Google)', 'System Admin Sign-In (Google)')}
+                {t('تسجيل الدخول بحساب Google', 'Sign In with Google')}
               </button>
             ) : (
               <span />
