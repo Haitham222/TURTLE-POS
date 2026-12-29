@@ -150,7 +150,27 @@ export async function provisionCloudOperatorAuth(
   } catch (error) {
     const code = (error as { code?: string })?.code ?? '';
     if (code === 'auth/email-already-in-use') {
-      return { ok: true, authEmail, alreadyExists: true };
+      try {
+        await signInWithEmailAndPassword(secondaryAuth, authEmail, password);
+        return { ok: true, authEmail, alreadyExists: true };
+      } catch (verifyErr) {
+        const verifyCode = (verifyErr as { code?: string })?.code ?? '';
+        if (verifyCode === 'auth/invalid-credential' || verifyCode === 'auth/wrong-password') {
+          return {
+            ok: false,
+            authEmail,
+            errorCode: 'auth/password-mismatch',
+            errorMessage: `هذا المستخدم (${authEmail}) مسجّل بالفعل في Firebase Authentication بكلمة مرور مختلفة. لتحديث كلمة المرور احذف الحساب من Firebase Console → Authentication → Users ثم أعد حفظه هنا بكلمة المرور الجديدة.`,
+          };
+        }
+        return {
+          ok: false,
+          authEmail,
+          errorCode: verifyCode || code,
+          errorMessage:
+            'هذا المستخدم موجود بالفعل في Firebase Authentication وتعذر التحقق من تطابق كلمة المرور. يرجى حذفه من Authentication → Users وإعادة حفظه.',
+        };
+      }
     }
     if (code === 'auth/operation-not-allowed') {
       return {

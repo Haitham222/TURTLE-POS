@@ -3224,6 +3224,10 @@ export default function App() {
           throw new Error(provRes.errorMessage);
         }
       }
+    } else if (plainPassword) {
+      throw new Error(
+        'تم حفظ المستخدم محلياً على هذا الجهاز فقط. لكي يعمل اسم المستخدم وكلمة المرور من أجهزة أخرى، سجّل الدخول بحساب Google كمدير مع توفر الإنترنت ثم أعد حفظ كلمة المرور.',
+      );
     }
   };
 
