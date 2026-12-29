@@ -8,8 +8,17 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
+function normalizeBasePath(raw?: string): string {
+  const trimmed = (raw ?? '/').trim();
+  if (!trimmed || trimmed === '/') return '/';
+  const withLeading = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+}
+
 export default defineConfig(() => {
+  const base = normalizeBasePath(process.env.VITE_BASE_PATH);
   return {
+    base,
     plugins: [
       react(),
       tailwindcss(),
@@ -25,30 +34,30 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/',
+          id: base,
           name: 'TURTLE ERP',
           short_name: 'TURTLE ERP',
           description: 'نظام تخطيط موارد المؤسسات بنهج العمل دون إنترنت مع تقييم FIFO ومحرك ضريبة القيمة المضافة العُمانية والمحاسبة المزدوجة.',
           theme_color: '#0F172A',
           background_color: '#FFFFFF',
           display: 'standalone',
-          start_url: '/',
-          scope: '/',
+          start_url: base,
+          scope: base,
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: `${base}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: `${base}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: `${base}pwa-maskable-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -60,7 +69,7 @@ export default defineConfig(() => {
           clientsClaim: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,mjs,css,html,ico,png,svg,woff,woff2}'],
-          navigateFallback: '/index.html',
+          navigateFallback: `${base}index.html`,
           navigateFallbackDenylist: [/^\/__/, /^\/api/],
           runtimeCaching: [
             {

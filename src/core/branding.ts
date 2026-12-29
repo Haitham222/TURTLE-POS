@@ -1,4 +1,9 @@
-export const DEFAULT_COMPANY_LOGO_URL = '/assets/aistudio/IMG_0045_1a7fe726.png';
+const APP_BASE_URL =
+  typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
+    ? import.meta.env.BASE_URL
+    : '/';
+
+export const DEFAULT_COMPANY_LOGO_URL = `${APP_BASE_URL}assets/aistudio/IMG_0045_1a7fe726.png`;
 
 /**
  * Resolves the effective company logo URL, falling back to the bundled brand asset
