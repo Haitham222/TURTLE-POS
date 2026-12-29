@@ -34,7 +34,7 @@ import {
   SUBCOLLECTIONS,
 } from './lib/dbSchema.ts';
 import { DEFAULT_CHART_OF_ACCOUNTS } from './core/accountingEngine.ts';
-import { getAssignmentKey, getUserLoginIdentifier, isSessionAuthorized } from './core/authCredentials.ts';
+import { getAssignmentKey, getUserLoginIdentifier, isSessionAuthorized, usernameToAuthEmail } from './core/authCredentials.ts';
 import { DEFAULT_COMPANY_LOGO_URL, resolveCompanyLogoUrl } from './core/branding.ts';
 import { formatPhoneClean, normalizePhoneForSearch } from './core/customerUtils.ts';
 import { addOMR, d, subOMR, toOMR, toQty, toRate } from './core/decimal.ts';
@@ -141,6 +141,7 @@ import {
   isFirestoreUnavailableError,
   logOut,
   OperationType,
+  provisionCloudOperatorAuth,
   signInWithGoogle,
   testFirestoreConnection,
 } from './lib/firebase.ts';
@@ -1092,7 +1093,7 @@ export default function App() {
         setAccountDisabledError(null);
         syncEngineRef.current.setRemoteProvider(new FirestoreRemoteCommitProvider());
         const userEmail = (user.email ?? '').trim().toLowerCase();
-        const isBootstrapAdmin = userEmail === 'almqbali-2006@hotmail.com';
+        const isBootstrapAdmin = userEmail === 'almqbali-2006@hotmail.com' && user.emailVerified === true;
         const isBrowserOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
         // Immediately fall back offline without waiting on network timeouts
@@ -3101,7 +3102,11 @@ export default function App() {
     }
   };
 
-  const handleSaveUser = async (userProfile: UserProfile, isNew: boolean) => {
+  const handleSaveUser = async (
+    userProfile: UserProfile,
+    isNew: boolean,
+    plainPassword?: string,
+  ) => {
     if (!snapshot) return;
     if (activeRole !== 'central_admin' || previewUserId) {
       throw new Error('إنشاء وتعديل حسابات المستخدمين وكلمات المرور متاح لمدير النظام فقط');
@@ -3125,8 +3130,12 @@ export default function App() {
     };
 
     const prevUser = snapshot.users.find((u) => u.uid === normalizedUser.uid);
-    const prevAssignId = prevUser ? emailToAssignmentId(getAssignmentKey(prevUser)) : null;
-    const prevLegacyAssignId = prevUser ? emailToAssignmentId(getUserLoginIdentifier(prevUser)) : null;
+    const prevAssignIds = new Set<string>();
+    if (prevUser) {
+      prevAssignIds.add(emailToAssignmentId(getAssignmentKey(prevUser)));
+      prevAssignIds.add(emailToAssignmentId(getUserLoginIdentifier(prevUser)));
+      prevAssignIds.add(emailToAssignmentId(usernameToAuthEmail(getUserLoginIdentifier(prevUser))));
+    }
 
     const next = structuredClone(snapshot);
     if (isNew) {
@@ -3144,42 +3153,46 @@ export default function App() {
     }
 
     if (isOnline && authUser) {
-      const assignKey = getAssignmentKey(normalizedUser);
-      const assignId = emailToAssignmentId(assignKey);
+      const loginId = getUserLoginIdentifier(normalizedUser);
+      const authEmail = usernameToAuthEmail(loginId);
+      const realEmail = normalizedUser.email.trim().toLowerCase();
+      const targetAssignDocs: Array<{ id: string; email: string }> = [
+        { id: emailToAssignmentId(authEmail), email: authEmail },
+      ];
+      if (realEmail && realEmail !== authEmail) {
+        targetAssignDocs.push({ id: emailToAssignmentId(realEmail), email: realEmail });
+      }
+      const targetIds = new Set(targetAssignDocs.map((d) => d.id));
 
-      const staleIds = new Set<string>();
-      if (prevAssignId && prevAssignId !== assignId) staleIds.add(prevAssignId);
-      if (prevLegacyAssignId && prevLegacyAssignId !== assignId) staleIds.add(prevLegacyAssignId);
-      for (const staleId of staleIds) {
-        try {
-          await deleteDoc(doc(db, 'userAssignments', staleId));
-        } catch {
-          // Ignore cleanup failure if doc did not exist
+      for (const staleId of prevAssignIds) {
+        if (!targetIds.has(staleId)) {
+          try {
+            await deleteDoc(doc(db, 'userAssignments', staleId));
+          } catch {
+            // Ignore cleanup failure if doc did not exist
+          }
         }
       }
 
-      const assignDoc = Object.fromEntries(
-        Object.entries({
-          id: assignId,
-          username: normalizedUser.username,
-          email: normalizedUser.email.trim().toLowerCase(),
-          passwordHash: normalizedUser.passwordHash,
-          passwordSalt: normalizedUser.passwordSalt,
-          passwordUpdatedAt: normalizedUser.passwordUpdatedAt,
-          displayName: normalizedUser.displayName,
-          role: normalizedUser.role,
-          branchId: normalizedUser.branchId,
-          allowedBranchIds: normalizedUser.allowedBranchIds,
-          permissions: getEffectivePermissions(normalizedUser),
-          active: normalizedUser.active,
-          updatedAt: new Date().toISOString(),
-        }).filter(([, v]) => v !== undefined),
-      );
+      const nowIso = new Date().toISOString();
+      const baseAssignFields = {
+        username: normalizedUser.username,
+        passwordHash: normalizedUser.passwordHash,
+        passwordSalt: normalizedUser.passwordSalt,
+        passwordUpdatedAt: normalizedUser.passwordUpdatedAt,
+        displayName: normalizedUser.displayName,
+        role: normalizedUser.role,
+        branchId: normalizedUser.branchId,
+        allowedBranchIds: normalizedUser.allowedBranchIds,
+        permissions: getEffectivePermissions(normalizedUser),
+        active: normalizedUser.active,
+        updatedAt: nowIso,
+      };
       const userDoc = Object.fromEntries(
         Object.entries({
           uid: normalizedUser.uid,
           username: normalizedUser.username,
-          email: normalizedUser.email.trim().toLowerCase(),
+          email: realEmail,
           passwordHash: normalizedUser.passwordHash,
           passwordSalt: normalizedUser.passwordSalt,
           passwordUpdatedAt: normalizedUser.passwordUpdatedAt,
@@ -3193,9 +3206,24 @@ export default function App() {
         }).filter(([, v]) => v !== undefined),
       );
       await Promise.all([
-        setDoc(doc(db, 'userAssignments', assignId), assignDoc),
+        ...targetAssignDocs.map((target) => {
+          const docData = Object.fromEntries(
+            Object.entries({ id: target.id, email: target.email, ...baseAssignFields }).filter(
+              ([, v]) => v !== undefined,
+            ),
+          );
+          return setDoc(doc(db, 'userAssignments', target.id), docData);
+        }),
         setDoc(doc(db, 'users', normalizedUser.uid), userDoc),
       ]);
+
+      // Provision Firebase Email/Password auth account on an isolated secondary app
+      if (plainPassword) {
+        const provRes = await provisionCloudOperatorAuth(authEmail, plainPassword);
+        if (!provRes.ok && provRes.errorMessage) {
+          throw new Error(provRes.errorMessage);
+        }
+      }
     }
   };
 
@@ -3226,16 +3254,15 @@ export default function App() {
     }
 
     if (isOnline && authUser) {
-      const assignId = emailToAssignmentId(getAssignmentKey(target));
-      const legacyAssignId = emailToAssignmentId(getUserLoginIdentifier(target));
-      const deletes = [
-        deleteDoc(doc(db, 'userAssignments', assignId)),
+      const assignIds = new Set<string>([
+        emailToAssignmentId(getAssignmentKey(target)),
+        emailToAssignmentId(getUserLoginIdentifier(target)),
+        emailToAssignmentId(usernameToAuthEmail(getUserLoginIdentifier(target))),
+      ]);
+      await Promise.all([
+        ...Array.from(assignIds).map((id) => deleteDoc(doc(db, 'userAssignments', id)).catch(() => {})),
         deleteDoc(doc(db, 'users', uid)),
-      ];
-      if (legacyAssignId !== assignId) {
-        deletes.push(deleteDoc(doc(db, 'userAssignments', legacyAssignId)).catch(() => {}));
-      }
-      await Promise.all(deletes);
+      ]);
     }
   };
 

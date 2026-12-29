@@ -11,6 +11,7 @@ import { ROLE_LABELS, ROLE_LABELS_EN } from '../core/permissions.ts';
 import { DEFAULT_COMPANY_LOGO_URL } from '../core/branding.ts';
 import { useI18n } from '../i18n/I18nContext.tsx';
 import { isSafeImageSrc } from '../lib/imageUtils.ts';
+import { signInWithUsernamePassword } from '../lib/firebase.ts';
 import { LanguageSwitcher } from './LanguageSwitcher.tsx';
 import type { UserProfile } from '../core/types.ts';
 
@@ -68,6 +69,36 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({
     setErrorMsg(null);
     setSubmitting(true);
     try {
+      const isBrowserOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+      if (isLockedView && isBrowserOnline) {
+        const cloudRes = await signInWithUsernamePassword(identifier, password);
+        if (cloudRes.success) {
+          setIdentifier('');
+          setPassword('');
+          return;
+        }
+        // Fallback to local PBKDF2 verification for offline-created or legacy accounts on this device
+        const localResult = await authenticateOperator(users, identifier, password);
+        if (localResult.ok) {
+          let upgradedCredential: UpgradedPasswordCredential | undefined;
+          if (localResult.user.passwordHash && needsPasswordRehash(localResult.user.passwordHash)) {
+            const nextSalt = generateSaltHex(16);
+            const nextHash = await hashPassword(password, nextSalt);
+            upgradedCredential = {
+              passwordHash: nextHash,
+              passwordSalt: nextSalt,
+              passwordUpdatedAt: new Date().toISOString(),
+            };
+          }
+          setIdentifier('');
+          setPassword('');
+          onLoginSuccess(localResult.user, upgradedCredential);
+          return;
+        }
+        setErrorMsg(cloudRes.errorMessage || localResult.error);
+        return;
+      }
+
       const result = await authenticateOperator(users, identifier, password);
       if (!result.ok) {
         setErrorMsg(result.error);

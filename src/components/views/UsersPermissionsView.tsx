@@ -45,7 +45,7 @@ interface UsersPermissionsViewProps {
   activePreviewUserId: string | null;
   isCentralAdmin: boolean;
   canManageUsers: boolean;
-  onSaveUser: (user: UserProfile, isNew: boolean) => Promise<void>;
+  onSaveUser: (user: UserProfile, isNew: boolean, plainPassword?: string) => Promise<void>;
   onDeleteUser: (uid: string) => Promise<void>;
   onPreviewUserSession: (user: UserProfile | null) => void;
   onSaveSalesCommissionConfig?: (input: {
@@ -326,7 +326,7 @@ export const UsersPermissionsView: React.FC<UsersPermissionsViewProps> = ({
         createdAt: existing?.createdAt ?? new Date().toISOString(),
       };
 
-      await onSaveUser(userPayload, isCreating);
+      await onSaveUser(userPayload, isCreating, password.length >= MIN_PASSWORD_LENGTH ? password : undefined);
       setFeedback({
         type: 'ok',
         text: existing

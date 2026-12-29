@@ -8,6 +8,7 @@ export const MIN_PASSWORD_LENGTH = 8;
 const PASSWORD_HASH_PREFIX = 'pbkdf2$';
 const HEX_SHA256_PATTERN = /^[0-9a-f]{64}$/i;
 const USERNAME_PATTERN = /^[a-zA-Z0-9._@-]{3,120}$/;
+export const INTERNAL_AUTH_DOMAIN = 'turtle-erp.app';
 
 export function normalizeUsername(value: string): string {
   return value.trim().toLowerCase();
@@ -25,6 +26,17 @@ export function isValidUsername(value: string): boolean {
     return isEmailIdentifier(norm);
   }
   return USERNAME_PATTERN.test(norm);
+}
+
+export function usernameToAuthEmail(identifier: string): string {
+  const norm = normalizeUsername(identifier);
+  if (!norm) return '';
+  if (norm.includes('@')) return norm;
+  return `${norm}@${INTERNAL_AUTH_DOMAIN}`;
+}
+
+export function isInternalAuthEmail(email: string): boolean {
+  return normalizeUsername(email).endsWith(`@${INTERNAL_AUTH_DOMAIN}`);
 }
 
 function bytesToHex(bytes: Uint8Array): string {

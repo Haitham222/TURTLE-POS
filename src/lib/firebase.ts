@@ -1,10 +1,21 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  inMemoryPersistence,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import { doc, getDocFromServer, initializeFirestore, memoryLocalCache } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { usernameToAuthEmail } from '../core/authCredentials.ts';
 import { COLLECTIONS, SYSTEM_DOCS } from './dbSchema.ts';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const SECONDARY_APP_NAME = 'turtle-user-provision';
 
 export const db = initializeFirestore(
   app,
@@ -24,6 +35,15 @@ export const googleAuthProvider = new GoogleAuthProvider();
 export interface SignInResult {
   success: boolean;
   cancelled?: boolean;
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+export interface ProvisionAuthResult {
+  ok: boolean;
+  authEmail: string;
+  alreadyExists?: boolean;
+  errorCode?: string;
   errorMessage?: string;
 }
 
@@ -34,18 +54,141 @@ export async function signInWithGoogle(): Promise<SignInResult> {
   } catch (error) {
     const code = (error as { code?: string })?.code ?? '';
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      return { success: false, cancelled: true };
+      return { success: false, cancelled: true, errorCode: code };
     }
     if (code === 'auth/popup-blocked') {
       return {
         success: false,
+        errorCode: code,
         errorMessage: 'تم حظر نافذة تسجيل الدخول المنبثقة من المتصفح. يرجى السماح بالنوافذ المنبثقة والمحاولة مرة أخرى.',
       };
     }
     return {
       success: false,
+      errorCode: code,
       errorMessage: error instanceof Error ? error.message : 'تعذر تسجيل الدخول عبر Google',
     };
+  }
+}
+
+export async function signInWithUsernamePassword(
+  identifier: string,
+  password: string,
+): Promise<SignInResult> {
+  const authEmail = usernameToAuthEmail(identifier);
+  if (!authEmail || !password) {
+    return { success: false, errorMessage: 'يرجى إدخال اسم المستخدم وكلمة المرور' };
+  }
+  try {
+    await signInWithEmailAndPassword(auth, authEmail, password);
+    return { success: true };
+  } catch (error) {
+    const code = (error as { code?: string })?.code ?? '';
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        success: false,
+        errorCode: code,
+        errorMessage:
+          'الدخول باسم المستخدم وكلمة المرور غير مفعّل بعد في Firebase. يرجى تفعيل مزود Email/Password من لوحة Firebase Console → Authentication → Sign-in method.',
+      };
+    }
+    if (code === 'auth/too-many-requests') {
+      return {
+        success: false,
+        errorCode: code,
+        errorMessage: 'محاولات دخول متكررة. يرجى الانتظار قليلاً والمحاولة مرة أخرى.',
+      };
+    }
+    if (code === 'auth/network-request-failed') {
+      return {
+        success: false,
+        errorCode: code,
+        errorMessage: 'تعذر الاتصال بخادم المصادقة. تحقق من اتصال الإنترنت.',
+      };
+    }
+    if (
+      code === 'auth/invalid-credential' ||
+      code === 'auth/wrong-password' ||
+      code === 'auth/user-not-found' ||
+      code === 'auth/invalid-email'
+    ) {
+      return {
+        success: false,
+        errorCode: code,
+        errorMessage: 'اسم المستخدم أو كلمة المرور غير صحيحة',
+      };
+    }
+    return {
+      success: false,
+      errorCode: code,
+      errorMessage: 'اسم المستخدم أو كلمة المرور غير صحيحة',
+    };
+  }
+}
+
+/**
+ * Provisions a Firebase Email/Password account using an isolated in-memory secondary
+ * Firebase App so the currently signed-in admin session is never interrupted.
+ */
+export async function provisionCloudOperatorAuth(
+  identifier: string,
+  password: string,
+): Promise<ProvisionAuthResult> {
+  const authEmail = usernameToAuthEmail(identifier);
+  if (!authEmail || !password) {
+    return { ok: false, authEmail, errorMessage: 'اسم المستخدم أو كلمة المرور غير صالحة' };
+  }
+  const secondaryApp =
+    getApps().find((a) => a.name === SECONDARY_APP_NAME) ??
+    initializeApp(firebaseConfig, SECONDARY_APP_NAME);
+  const secondaryAuth = getAuth(secondaryApp);
+
+  try {
+    await setPersistence(secondaryAuth, inMemoryPersistence);
+    await createUserWithEmailAndPassword(secondaryAuth, authEmail, password);
+    return { ok: true, authEmail };
+  } catch (error) {
+    const code = (error as { code?: string })?.code ?? '';
+    if (code === 'auth/email-already-in-use') {
+      return { ok: true, authEmail, alreadyExists: true };
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        ok: false,
+        authEmail,
+        errorCode: code,
+        errorMessage:
+          'تم حفظ المستخدم محلياً، لكن الدخول السحابي باسم المستخدم وكلمة المرور يتطلب تفعيل Email/Password في Firebase Console → Authentication → Sign-in method.',
+      };
+    }
+    if (code === 'auth/weak-password') {
+      return {
+        ok: false,
+        authEmail,
+        errorCode: code,
+        errorMessage: 'كلمة المرور ضعيفة جداً وفق متطلبات الخادم (يجب أن لا تقل عن 6-8 أحرف).',
+      };
+    }
+    if (code === 'auth/invalid-email') {
+      return {
+        ok: false,
+        authEmail,
+        errorCode: code,
+        errorMessage: 'صيغة اسم المستخدم غير صالحة لإنشاء حساب الدخول السحابي.',
+      };
+    }
+    return {
+      ok: false,
+      authEmail,
+      errorCode: code,
+      errorMessage: error instanceof Error ? error.message : 'تعذر إنشاء حساب الدخول السحابي للمستخدم.',
+    };
+  } finally {
+    try {
+      await signOut(secondaryAuth);
+    } catch {
+      // Ignore cleanup errors on secondary in-memory auth
+    }
   }
 }
 
