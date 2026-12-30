@@ -529,13 +529,25 @@ export default function App() {
       try {
         const isAdmin = resolvedRole === 'central_admin';
         const isPrimaryAdmin =
-          (user.email ?? '').trim().toLowerCase() === PRIMARY_ADMIN_EMAIL;
-        const explicitBranchIds = Array.isArray(resolvedAllowedBranchIds)
-          ? Array.from(new Set(resolvedAllowedBranchIds.filter(Boolean)))
-          : [];
-        const hasRestrictedScope = !isPrimaryAdmin && (!isAdmin || explicitBranchIds.length > 0);
+          (user.email ?? '').trim().toLowerCase() === PRIMARY_ADMIN_EMAIL &&
+          user.emailVerified === true;
+        const explicitBranchIds = Array.from(
+          new Set(
+            [
+              ...(Array.isArray(resolvedAllowedBranchIds) ? resolvedAllowedBranchIds : []),
+              resolvedBranch,
+            ].filter(Boolean),
+          ),
+        );
+        const hasRestrictedScope = !isPrimaryAdmin;
         const queryBranchIds =
           explicitBranchIds.length > 0 ? explicitBranchIds : [resolvedBranch];
+
+        const labelRead = <T,>(label: string, promise: Promise<T>): Promise<T> =>
+          promise.catch((err) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            throw new Error(`[${label}] ${msg}`);
+          });
 
         const warnOptionalRead = (label: string) => (err: unknown) => {
           console.warn(`Optional Firestore read skipped (${label}):`, err instanceof Error ? err.message : err);
@@ -603,26 +615,37 @@ export default function App() {
           scopedGiftCardsSnap,
           localQueueItems,
         ] = await Promise.all([
-          readMaster(COLLECTIONS.branches),
-          readMaster(COLLECTIONS.taxRules),
-          readMaster(COLLECTIONS.currencies),
-          readMaster(COLLECTIONS.products),
-          isAdmin ? readMaster(COLLECTIONS.users) : Promise.resolve(null),
-          byBranch(COLLECTIONS.parties),
-          readMaster(COLLECTIONS.accounts),
-          byBranch(COLLECTIONS.treasuries),
-          byBranch(COLLECTIONS.branchOfflineQuotas),
-          byBranch(COLLECTIONS.stockReceipts),
-          byBranch(COLLECTIONS.invoices),
-          byBranch(COLLECTIONS.journalEntries),
-          byBranch(COLLECTIONS.inventoryLayers),
-          byBranch(COLLECTIONS.expenses),
+          labelRead(COLLECTIONS.branches, readMaster(COLLECTIONS.branches)),
+          labelRead(COLLECTIONS.taxRules, readMaster(COLLECTIONS.taxRules)),
+          labelRead(COLLECTIONS.currencies, readMaster(COLLECTIONS.currencies)),
+          labelRead(COLLECTIONS.products, readMaster(COLLECTIONS.products)),
+          isAdmin
+            ? (isPrimaryAdmin
+                ? labelRead(COLLECTIONS.users, readMaster(COLLECTIONS.users))
+                : readMaster(COLLECTIONS.users).catch(warnOptionalRead('users')))
+            : Promise.resolve(null),
+          labelRead(COLLECTIONS.parties, byBranch(COLLECTIONS.parties)),
+          labelRead(COLLECTIONS.accounts, readMaster(COLLECTIONS.accounts)),
+          labelRead(COLLECTIONS.treasuries, byBranch(COLLECTIONS.treasuries)),
+          labelRead(COLLECTIONS.branchOfflineQuotas, byBranch(COLLECTIONS.branchOfflineQuotas)),
+          labelRead(COLLECTIONS.stockReceipts, byBranch(COLLECTIONS.stockReceipts)),
+          labelRead(COLLECTIONS.invoices, byBranch(COLLECTIONS.invoices)),
+          labelRead(COLLECTIONS.journalEntries, byBranch(COLLECTIONS.journalEntries)),
+          labelRead(COLLECTIONS.inventoryLayers, byBranch(COLLECTIONS.inventoryLayers)),
+          labelRead(COLLECTIONS.expenses, byBranch(COLLECTIONS.expenses)),
           !hasRestrictedScope
-            ? getDocs(query(collection(db, COLLECTIONS.branchTransfers), limit(FIRESTORE_LIMITS.operationalCollectionLimit)))
-            : queryByBranchIds(COLLECTIONS.branchTransfers, 'fromBranchId', queryBranchIds),
+            ? labelRead(
+                COLLECTIONS.branchTransfers,
+                getDocs(query(collection(db, COLLECTIONS.branchTransfers), limit(FIRESTORE_LIMITS.operationalCollectionLimit))),
+              )
+            : queryByBranchIds(COLLECTIONS.branchTransfers, 'fromBranchId', queryBranchIds).catch(
+                warnOptionalRead('branchTransfers:from'),
+              ),
           !hasRestrictedScope
             ? Promise.resolve(null)
-            : queryByBranchIds(COLLECTIONS.branchTransfers, 'toBranchId', queryBranchIds),
+            : queryByBranchIds(COLLECTIONS.branchTransfers, 'toBranchId', queryBranchIds).catch(
+                warnOptionalRead('branchTransfers:to'),
+              ),
           getDoc(doc(db, COLLECTIONS.settings, SETTINGS_DOCS.loyalty)).catch(warnOptionalRead('settings/loyalty')),
           getDoc(doc(db, COLLECTIONS.settings, SETTINGS_DOCS.salesCommission)).catch(warnOptionalRead('settings/salesCommission')),
           byBranch(COLLECTIONS.customerRewards).catch(warnOptionalRead('customerRewards')),
@@ -702,8 +725,10 @@ export default function App() {
           : [];
 
         const transferMap = new Map<string, Omit<BranchTransfer, 'allocations'>>();
-        for (const tDoc of transfersFromSnap.docs) {
-          transferMap.set(tDoc.id, tDoc.data() as Omit<BranchTransfer, 'allocations'>);
+        if (transfersFromSnap) {
+          for (const tDoc of transfersFromSnap.docs) {
+            transferMap.set(tDoc.id, tDoc.data() as Omit<BranchTransfer, 'allocations'>);
+          }
         }
         if (transfersToSnap) {
           for (const tDoc of transfersToSnap.docs) {
