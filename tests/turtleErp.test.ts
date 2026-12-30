@@ -4640,4 +4640,87 @@ describe('TURTLE ERP — Instant Automatic Cloud Sync Coalescing & FIFO Retry', 
     expect(committedKeys).toEqual(['key-fifo-1', 'key-fifo-2']);
     expect(retryPass.queue.every((q) => q.status === 'confirmed')).toBe(true);
   });
+
+  it('auto-resolves shortfall conflicts after remote commit and skips single-item invalid-argument errors without stalling valid items', async () => {
+    const storage = new InMemoryStorageAdapter();
+    const seed = buildInitialSeedSnapshot('admin-1');
+    const product = seed.products[0];
+    await storage.saveSnapshot(seed);
+
+    const committedKeys: string[] = [];
+    const provider = {
+      async commitSyncItem(item: { idempotencyKey: string }) {
+        if (item.idempotencyKey === 'bad-item-1') {
+          throw new Error('invalid-argument: malformed payload');
+        }
+        committedKeys.push(item.idempotencyKey);
+        return { alreadyConfirmed: false };
+      },
+    };
+    const engine = new SyncEngine(storage, provider);
+
+    // 1. Single malformed item should be skipped so valid conflict item behind it still flushes
+    const opBad = await engine.enqueueAndApplyLocal(seed, {
+      idempotencyKey: 'bad-item-1',
+      branchId: 'branch-muscat',
+      userId: 'admin-1',
+      opType: 'create_sale',
+      isOfflineMode: false,
+      payload: {
+        idempotencyKey: 'bad-item-1',
+        branchId: 'branch-muscat',
+        docType: 'sale',
+        currencyCode: 'OMR',
+        taxMode: 'exclusive',
+        paymentMethod: 'cash',
+        items: [{ productId: product.id, quantity: '1' }],
+        userId: 'admin-1',
+        timestamp: '2026-12-30T10:00:00.000Z',
+      },
+    });
+
+    const opConflict = await engine.enqueueAndApplyLocal(opBad.snapshot, {
+      idempotencyKey: 'auto-conflict-1',
+      branchId: 'branch-muscat',
+      userId: 'admin-1',
+      opType: 'create_sale',
+      isOfflineMode: false,
+      allowOutOfStockSale: true,
+      payload: {
+        idempotencyKey: 'auto-conflict-1',
+        branchId: 'branch-muscat',
+        docType: 'sale',
+        currencyCode: 'OMR',
+        taxMode: 'exclusive',
+        paymentMethod: 'cash',
+        items: [{ productId: product.id, quantity: '9999' }],
+        userId: 'admin-1',
+        timestamp: '2026-12-30T10:00:05.000Z',
+      },
+    });
+
+    const res = await engine.flushSyncQueue(opConflict.snapshot, true, {
+      autoResolveConflicts: true,
+      continueOnBlockedError: (msg) => Boolean(msg?.includes('invalid-argument')),
+    });
+
+    expect(committedKeys).toEqual(['auto-conflict-1']);
+    expect(res.failedCount).toBe(1);
+    expect(res.resolvedConflictCount).toBe(1);
+    expect(res.resolvedConflictInvoiceIds).toHaveLength(1);
+
+    const badQ = res.queue.find((q) => q.idempotencyKey === 'bad-item-1');
+    expect(badQ?.status).toBe('pending');
+    expect(badQ?.errorMessage).toContain('invalid-argument');
+
+    const resolvedQ = res.queue.find((q) => q.idempotencyKey === 'auto-conflict-1');
+    expect(resolvedQ?.status).toBe('confirmed');
+    expect(resolvedQ?.confirmedAt).toBeTruthy();
+    expect(resolvedQ?.resolvedAt).toBeTruthy();
+    expect(resolvedQ?.conflictResolutionNote).toContain('معالجة تلقائية');
+
+    const inv = res.snapshot.invoices.find((i) => i.idempotencyKey === 'auto-conflict-1');
+    expect(inv?.status).toBe('confirmed');
+  });
 });
+

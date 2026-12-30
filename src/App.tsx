@@ -163,6 +163,7 @@ import {
   type ReversalInput,
   type SaleOrPurchaseInput,
   type StockReceiptInput,
+  AUTO_CONFLICT_RESOLUTION_NOTE,
   type StocktakeInput,
   type TransferInput,
 } from './offline/syncEngine.ts';
@@ -374,6 +375,24 @@ function migrateLegacySnapshot(loaded: ERPStateSnapshot): {
 }
 
 const AUTO_SYNC_BACKOFF_MS = [3000, 8000, 15000, 30000, 60000];
+const AUTO_SYNC_PERMANENT_COOLDOWN_MS = 60000;
+const AUTO_RESOLVE_CONFLICTS_STORAGE_KEY = 'turtle_erp_auto_resolve_conflicts';
+
+function isQuotaExceededError(message?: string): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return lower.includes('resource-exhausted') || lower.includes('quota exceeded');
+}
+
+function isItemLevelBlockedError(message?: string): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('invalid-argument') ||
+    lower.includes('failed-precondition') ||
+    lower.includes('not-found')
+  );
+}
 
 function isPermanentSyncError(message?: string): boolean {
   if (!message) return false;
@@ -401,6 +420,30 @@ export default function App() {
   const prevBrowserOnlineRef = useRef(browserOnline);
   const autoRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoRetryAttemptRef = useRef(0);
+  const autoResolveInFlightRef = useRef(false);
+  const [autoResolveConflicts, setAutoResolveConflicts] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(AUTO_RESOLVE_CONFLICTS_STORAGE_KEY);
+      if (saved === 'false') return false;
+    } catch {
+      // Ignore storage access errors in restricted browsers
+    }
+    return true;
+  });
+  const autoResolveConflictsRef = useRef(autoResolveConflicts);
+  useEffect(() => {
+    autoResolveConflictsRef.current = autoResolveConflicts;
+  }, [autoResolveConflicts]);
+
+  const handleToggleAutoResolveConflicts = useCallback((enabled: boolean) => {
+    setAutoResolveConflicts(enabled);
+    autoResolveConflictsRef.current = enabled;
+    try {
+      localStorage.setItem(AUTO_RESOLVE_CONFLICTS_STORAGE_KEY, enabled ? 'true' : 'false');
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
 
   const [snapshot, setSnapshot] = useState<ERPStateSnapshot | null>(null);
   const snapshotRef = useRef<ERPStateSnapshot | null>(null);
@@ -1340,8 +1383,18 @@ export default function App() {
       syncEngineRef.current.setRemoteProvider(new FirestoreRemoteCommitProvider());
     }
 
-    const res = await syncEngineRef.current.flushSyncQueue(currentSnapshot, isOnline);
+    const res = await syncEngineRef.current.flushSyncQueue(currentSnapshot, isOnline, {
+      autoResolveConflicts: autoResolveConflictsRef.current,
+      continueOnBlockedError: isItemLevelBlockedError,
+    });
     setQueue(res.queue);
+    if (res.resolvedConflictInvoiceIds.length > 0 && isOnline && authUser) {
+      void Promise.allSettled(
+        res.resolvedConflictInvoiceIds.map((invId) =>
+          updateDoc(doc(db, 'invoices', invId), { status: 'confirmed' }),
+        ),
+      );
+    }
     if (res.syncedCount > 0 || res.conflictCount > 0) {
       autoRetryAttemptRef.current = 0;
       setSnapshot((prev) => {
@@ -1355,19 +1408,28 @@ export default function App() {
         return prev;
       });
     }
+    if (res.failedCount > 0 && isQuotaExceededError(res.lastErrorMessage) && activeRole === 'central_admin' && !previewUserId) {
+      setBannerMessage(
+        `تم إيقاف المزامنة التلقائية مؤقتاً بسبب تجاوز حصة قاعدة البيانات (${res.lastErrorMessage ?? 'Quota exceeded'}). سيتم إعادة التفعيل عند الترقية أو في اليوم التالي.`,
+      );
+      return;
+    }
     if (res.failedCount > 0 && isPermanentSyncError(res.lastErrorMessage) && activeRole === 'central_admin' && !previewUserId) {
       setBannerMessage(
-        `تعذر رفع العملية إلى قاعدة البيانات السحابية: ${res.lastErrorMessage ?? 'خطأ صلاحيات أو حصة استخدام'}.`,
+        `تعذر رفع العملية إلى قاعدة البيانات السحابية: ${res.lastErrorMessage ?? 'خطأ صلاحيات'}. ستستمر المحاولة التلقائية بهدوء في الخلفية.`,
       );
       return;
     }
     if (allowAdminSyncBanner && (res.syncedCount > 0 || res.conflictCount > 0 || res.failedCount > 0)) {
       const parts: string[] = [];
       if (res.syncedCount > 0) parts.push(`${res.syncedCount} عمليات مؤكدة مركزياً`);
+      if (res.resolvedConflictCount > 0) {
+        parts.push(`منها ${res.resolvedConflictCount} تعارض عولج تلقائياً`);
+      }
       if (res.conflictCount > 0) parts.push(`${res.conflictCount} تعارض مخزون بانتظار المراجعة`);
       if (res.failedCount > 0) {
         parts.push(
-          `${res.failedCount} عمليات فشلت${res.lastErrorMessage ? ` (${res.lastErrorMessage})` : ''} — سيتم إعادة المحاولة تلقائياً`,
+          `${res.failedCount} عمليات فشلت${res.lastErrorMessage ? ` (${res.lastErrorMessage})` : ''} — ستستمر إعادة المحاولة تلقائياً`,
         );
       }
       setBannerMessage(`نتيجة المزامنة: ${parts.join(' · ')}.`);
@@ -1453,15 +1515,25 @@ export default function App() {
         }
         return;
       }
-      const res = await syncEngineRef.current.retryQueueItem(snapshot, queueItemId, true);
+      const res = await syncEngineRef.current.retryQueueItem(snapshot, queueItemId, true, {
+        autoResolveConflicts: autoResolveConflictsRef.current,
+        continueOnBlockedError: isItemLevelBlockedError,
+      });
       setSnapshot(res.snapshot);
       setQueue(res.queue);
+      if (res.resolvedConflictInvoiceIds.length > 0 && isOnline && authUser) {
+        void Promise.allSettled(
+          res.resolvedConflictInvoiceIds.map((invId) =>
+            updateDoc(doc(db, 'invoices', invId), { status: 'confirmed' }),
+          ),
+        );
+      }
       if (allowAdminSyncBanner) {
         if (res.failedCount > 0) {
           setBannerMessage(`تعذرت إعادة المحاولة: ${res.lastErrorMessage ?? 'خطأ في الاتصال بالخادم'}.`);
         } else if (res.syncedCount > 0 || res.conflictCount > 0) {
           setBannerMessage(
-            `اكتملت إعادة المحاولة: ${res.syncedCount} مؤكدة${res.conflictCount > 0 ? ` · ${res.conflictCount} تعارض بانتظار المراجعة` : ''}.`,
+            `اكتملت إعادة المحاولة: ${res.syncedCount} مؤكدة${res.resolvedConflictCount > 0 ? ` (منها ${res.resolvedConflictCount} تعارض عولج تلقائياً)` : ''}${res.conflictCount > 0 ? ` · ${res.conflictCount} تعارض بانتظار المراجعة` : ''}.`,
           );
         }
       }
@@ -1469,7 +1541,7 @@ export default function App() {
     [snapshot, isOnline, authUser, activeRole, previewUserId],
   );
 
-  // Automatic direct queue flush & bounded exponential backoff retry for transient failures
+  // Automatic non-stop queue flush & continuous capped exponential backoff retry
   useEffect(() => {
     if (autoRetryTimerRef.current) {
       clearTimeout(autoRetryTimerRef.current);
@@ -1482,6 +1554,22 @@ export default function App() {
         q.status === 'syncing' ||
         (q.status === 'conflict' && !q.confirmedAt),
     );
+    const confirmedConflictItems = queue.filter(
+      (q) => q.status === 'conflict' && Boolean(q.confirmedAt),
+    );
+
+    if (
+      autoResolveConflicts &&
+      confirmedConflictItems.length > 0 &&
+      !autoResolveInFlightRef.current &&
+      snapshot
+    ) {
+      autoResolveInFlightRef.current = true;
+      void handleResolveAllConflicts(AUTO_CONFLICT_RESOLUTION_NOTE).finally(() => {
+        autoResolveInFlightRef.current = false;
+      });
+    }
+
     if (pendingItems.length === 0) {
       autoRetryAttemptRef.current = 0;
       return;
@@ -1496,15 +1584,24 @@ export default function App() {
       return;
     }
 
-    const hasPermanentError = pendingItems.some((q) => isPermanentSyncError(q.errorMessage));
-    if (hasPermanentError || autoRetryAttemptRef.current >= AUTO_SYNC_BACKOFF_MS.length) {
+    // Stop automatic retries only when Firestore daily quota is exhausted
+    const hasQuotaError = pendingItems.some((q) => isQuotaExceededError(q.errorMessage));
+    if (hasQuotaError) {
       return;
     }
 
-    const delayMs = AUTO_SYNC_BACKOFF_MS[autoRetryAttemptRef.current];
+    const hasSlowCooldownError = pendingItems.some((q) => isPermanentSyncError(q.errorMessage));
+    const cappedIdx = Math.min(autoRetryAttemptRef.current, AUTO_SYNC_BACKOFF_MS.length - 1);
+    const delayMs = hasSlowCooldownError
+      ? AUTO_SYNC_PERMANENT_COOLDOWN_MS
+      : AUTO_SYNC_BACKOFF_MS[cappedIdx];
+
     autoRetryTimerRef.current = setTimeout(() => {
       autoRetryTimerRef.current = null;
-      autoRetryAttemptRef.current += 1;
+      autoRetryAttemptRef.current = Math.min(
+        autoRetryAttemptRef.current + 1,
+        AUTO_SYNC_BACKOFF_MS.length - 1,
+      );
       void handleFlushSync({ silent: true });
     }, delayMs);
 
@@ -1514,7 +1611,7 @@ export default function App() {
         autoRetryTimerRef.current = null;
       }
     };
-  }, [isOnline, authUser, queue, snapshot, handleFlushSync]);
+  }, [isOnline, authUser, queue, snapshot, autoResolveConflicts, handleFlushSync, handleResolveAllConflicts]);
 
   // Reset retry budget and immediately flush when network reconnects or user returns to the tab
   useEffect(() => {
@@ -1571,9 +1668,19 @@ export default function App() {
       }
       // Flush directly to Firestore in background without blocking checkout/entry UI
       void syncEngineRef.current
-        .flushSyncQueue(updatedSnapshot, true)
+        .flushSyncQueue(updatedSnapshot, true, {
+          autoResolveConflicts: autoResolveConflictsRef.current,
+          continueOnBlockedError: isItemLevelBlockedError,
+        })
         .then((flushRes) => {
           setQueue(flushRes.queue);
+          if (flushRes.resolvedConflictInvoiceIds.length > 0 && isOnline && authUser) {
+            void Promise.allSettled(
+              flushRes.resolvedConflictInvoiceIds.map((invId) =>
+                updateDoc(doc(db, 'invoices', invId), { status: 'confirmed' }),
+              ),
+            );
+          }
           if (flushRes.syncedCount > 0 || flushRes.conflictCount > 0) {
             autoRetryAttemptRef.current = 0;
             setSnapshot((prev) => {
@@ -1592,11 +1699,14 @@ export default function App() {
             });
           }
           if (flushRes.failedCount > 0) {
+            const quotaHit = isQuotaExceededError(flushRes.lastErrorMessage);
             const permanent = isPermanentSyncError(flushRes.lastErrorMessage);
             setBannerMessage(
-              permanent
-                ? `تنبيه: تم الحفظ محلياً فقط، وتعذر رفع العملية إلى قاعدة Firestore (${flushRes.lastErrorMessage ?? 'خطأ صلاحيات'}).`
-                : `تم الحفظ محلياً وجاري إعادة الرفع تلقائياً إلى قاعدة البيانات السحابية${flushRes.lastErrorMessage ? ` (${flushRes.lastErrorMessage})` : ''}.`,
+              quotaHit
+                ? `تم الحفظ محلياً وتوقفت المزامنة التلقائية مؤقتاً بسبب تجاوز حصة قاعدة البيانات (${flushRes.lastErrorMessage ?? 'Quota exceeded'}).`
+                : permanent
+                  ? `تنبيه: تم الحفظ محلياً فقط، وتعذر رفع العملية إلى قاعدة Firestore (${flushRes.lastErrorMessage ?? 'خطأ صلاحيات'}). ستستمر المحاولة التلقائية بهدوء.`
+                  : `تم الحفظ محلياً وجاري إعادة الرفع تلقائياً إلى قاعدة البيانات السحابية${flushRes.lastErrorMessage ? ` (${flushRes.lastErrorMessage})` : ''}.`,
             );
           }
         })
@@ -4089,6 +4199,8 @@ export default function App() {
                 onSeedToFirestore={handleSeedToFirestore}
                 onOrganizeDatabase={handleOrganizeDatabase}
                 isAuthenticated={!!authUser}
+                autoResolveConflicts={autoResolveConflicts}
+                onToggleAutoResolveConflicts={handleToggleAutoResolveConflicts}
               />
             )}
 

@@ -2460,20 +2460,35 @@ export function applyOperationLocally(
   return { nextSnapshot: next, conflictNote };
 }
 
+export interface FlushSyncQueueOptions {
+  /** Automatically mark confirmed conflict items as resolved without pausing the queue (keeps full audit note). */
+  autoResolveConflicts?: boolean;
+  /** Return true for single-item non-recoverable validation errors so valid items behind it continue syncing. */
+  continueOnBlockedError?: (errorMessage?: string) => boolean;
+}
+
+export interface FlushSyncQueueResult {
+  snapshot: ERPStateSnapshot;
+  queue: SyncQueueItem[];
+  syncedCount: number;
+  conflictCount: number;
+  resolvedConflictCount: number;
+  resolvedConflictInvoiceIds: string[];
+  failedCount: number;
+  lastErrorMessage?: string;
+}
+
+export const AUTO_CONFLICT_RESOLUTION_NOTE =
+  'معالجة تلقائية: تم اعتماد العملية وتثبيت حركة المخزون دون إيقاف الطابور';
+
 export class SyncEngine {
   private storage: OfflineStorageAdapter;
   private remoteProvider: RemoteCommitProvider | null;
   private isSyncing = false;
   private needsReflush = false;
   private pendingReflushSnapshot: ERPStateSnapshot | null = null;
-  private activeFlushPromise: Promise<{
-    snapshot: ERPStateSnapshot;
-    queue: SyncQueueItem[];
-    syncedCount: number;
-    conflictCount: number;
-    failedCount: number;
-    lastErrorMessage?: string;
-  }> | null = null;
+  private pendingReflushOptions: FlushSyncQueueOptions | null = null;
+  private activeFlushPromise: Promise<FlushSyncQueueResult> | null = null;
 
   constructor(storage: OfflineStorageAdapter, remoteProvider: RemoteCommitProvider | null = null) {
     this.storage = storage;
@@ -2577,43 +2592,71 @@ export class SyncEngine {
   async flushSyncQueue(
     currentSnapshot: ERPStateSnapshot,
     isOnline: boolean,
-  ): Promise<{
-    snapshot: ERPStateSnapshot;
-    queue: SyncQueueItem[];
-    syncedCount: number;
-    conflictCount: number;
-    failedCount: number;
-    lastErrorMessage?: string;
-  }> {
+    options?: FlushSyncQueueOptions,
+  ): Promise<FlushSyncQueueResult> {
     if (!isOnline || !this.remoteProvider) {
       const queue = await this.storage.getQueueItems();
-      return { snapshot: currentSnapshot, queue, syncedCount: 0, conflictCount: 0, failedCount: 0 };
+      return {
+        snapshot: currentSnapshot,
+        queue,
+        syncedCount: 0,
+        conflictCount: 0,
+        resolvedConflictCount: 0,
+        resolvedConflictInvoiceIds: [],
+        failedCount: 0,
+      };
     }
 
     // Coalesce back-to-back flushes instead of dropping newly enqueued items
     if (this.isSyncing && this.activeFlushPromise) {
       this.needsReflush = true;
       this.pendingReflushSnapshot = currentSnapshot;
+      if (options) {
+        this.pendingReflushOptions = {
+          autoResolveConflicts:
+            this.pendingReflushOptions?.autoResolveConflicts || options.autoResolveConflicts,
+          continueOnBlockedError:
+            options.continueOnBlockedError ?? this.pendingReflushOptions?.continueOnBlockedError,
+        };
+      }
       return this.activeFlushPromise;
     }
 
     this.isSyncing = true;
-    const runPromise = (async () => {
+    const runPromise = (async (): Promise<FlushSyncQueueResult> => {
       let syncedCount = 0;
       let conflictCount = 0;
+      let resolvedConflictCount = 0;
+      const resolvedConflictInvoiceIds: string[] = [];
       let failedCount = 0;
       let lastErrorMessage: string | undefined;
       let workingSnapshot = structuredClone(currentSnapshot);
-      const confirmedInRun: { key: string; conflictNote?: string }[] = [];
+      const confirmedInRun: { key: string; conflictNote?: string; forceConfirmed?: boolean }[] = [];
+      let activeOptions: FlushSyncQueueOptions = options ?? {};
 
       try {
         do {
           this.needsReflush = false;
+          if (this.pendingReflushOptions) {
+            activeOptions = {
+              autoResolveConflicts:
+                activeOptions.autoResolveConflicts || this.pendingReflushOptions.autoResolveConflicts,
+              continueOnBlockedError:
+                this.pendingReflushOptions.continueOnBlockedError ?? activeOptions.continueOnBlockedError,
+            };
+            this.pendingReflushOptions = null;
+          }
           if (this.pendingReflushSnapshot) {
             workingSnapshot = structuredClone(this.pendingReflushSnapshot);
             this.pendingReflushSnapshot = null;
             for (const c of confirmedInRun) {
-              workingSnapshot = markLocalDocsConfirmed(workingSnapshot, c.key, c.conflictNote, true);
+              workingSnapshot = markLocalDocsConfirmed(
+                workingSnapshot,
+                c.key,
+                c.conflictNote,
+                true,
+                c.forceConfirmed,
+              );
             }
           }
 
@@ -2633,6 +2676,7 @@ export class SyncEngine {
           }
 
           let passFailed = false;
+          let skippedBlockedItem = false;
           for (const item of pendingItems) {
             if (!this.remoteProvider) {
               passFailed = true;
@@ -2647,6 +2691,8 @@ export class SyncEngine {
               const effectiveConflictNote = truncateConflictNote(
                 res.conflictNote ?? syncingItem.conflictResolutionNote,
               );
+              const shouldAutoResolve =
+                Boolean(effectiveConflictNote) && Boolean(activeOptions.autoResolveConflicts);
 
               // Mark associated local docs as confirmed/posted only AFTER remote confirmation
               workingSnapshot = markLocalDocsConfirmed(
@@ -2654,43 +2700,77 @@ export class SyncEngine {
                 item.idempotencyKey,
                 effectiveConflictNote,
                 true,
+                shouldAutoResolve,
               );
               confirmedInRun.push({
                 key: item.idempotencyKey,
                 conflictNote: effectiveConflictNote,
+                forceConfirmed: shouldAutoResolve,
               });
 
-              const finalStatus: SyncQueueItem['status'] = effectiveConflictNote ? 'conflict' : 'confirmed';
-              if (finalStatus === 'conflict') conflictCount++;
-              else syncedCount++;
+              if (shouldAutoResolve) {
+                const autoNote = appendConflictNote(
+                  effectiveConflictNote,
+                  `معالج: ${AUTO_CONFLICT_RESOLUTION_NOTE}`,
+                );
+                syncedCount++;
+                resolvedConflictCount++;
+                const inv = workingSnapshot.invoices.find(
+                  (i) =>
+                    i.idempotencyKey === item.idempotencyKey ||
+                    i.lastEditKey === item.idempotencyKey,
+                );
+                if (inv && !resolvedConflictInvoiceIds.includes(inv.id)) {
+                  resolvedConflictInvoiceIds.push(inv.id);
+                }
+                await this.storage.updateQueueItem({
+                  ...syncingItem,
+                  status: 'confirmed',
+                  errorMessage: undefined,
+                  conflictResolutionNote: autoNote,
+                  confirmedAt: now,
+                  resolvedAt: now,
+                });
+              } else {
+                const finalStatus: SyncQueueItem['status'] = effectiveConflictNote ? 'conflict' : 'confirmed';
+                if (finalStatus === 'conflict') conflictCount++;
+                else syncedCount++;
 
-              await this.storage.updateQueueItem({
-                ...syncingItem,
-                status: finalStatus,
-                errorMessage: undefined,
-                conflictResolutionNote: effectiveConflictNote,
-                confirmedAt: now,
-              });
+                await this.storage.updateQueueItem({
+                  ...syncingItem,
+                  status: finalStatus,
+                  errorMessage: undefined,
+                  conflictResolutionNote: effectiveConflictNote,
+                  confirmedAt: now,
+                });
+              }
             } catch (err) {
               const msg = err instanceof Error ? err.message : 'Sync failed';
               failedCount++;
               lastErrorMessage = msg;
-              passFailed = true;
               await this.storage.updateQueueItem({
                 ...syncingItem,
                 status: 'pending',
                 retryCount: syncingItem.retryCount + 1,
                 errorMessage: msg,
               });
-              // Preserve strict FIFO ordering: stop flush on network/order failure
+
+              // Allow skipping only single-item non-recoverable validation errors so valid items keep syncing
+              if (activeOptions.continueOnBlockedError?.(msg)) {
+                skippedBlockedItem = true;
+                continue;
+              }
+              // Preserve strict FIFO ordering on network/order/quota/auth failures
+              passFailed = true;
               break;
             }
           }
 
-          if (passFailed) {
-            // Do not spin in a tight loop on failed items; caller backoff will retry in FIFO order
+          if (passFailed || (skippedBlockedItem && !this.needsReflush)) {
+            // Do not spin in a tight loop on failed items; caller backoff will retry continuously
             this.needsReflush = false;
             this.pendingReflushSnapshot = null;
+            this.pendingReflushOptions = null;
             break;
           }
         } while (this.needsReflush);
@@ -2706,6 +2786,8 @@ export class SyncEngine {
           queue: updatedQueue,
           syncedCount,
           conflictCount,
+          resolvedConflictCount,
+          resolvedConflictInvoiceIds,
           failedCount,
           lastErrorMessage,
         };
@@ -2714,6 +2796,7 @@ export class SyncEngine {
         this.activeFlushPromise = null;
         this.needsReflush = false;
         this.pendingReflushSnapshot = null;
+        this.pendingReflushOptions = null;
       }
     })();
 
@@ -2811,14 +2894,8 @@ export class SyncEngine {
     currentSnapshot: ERPStateSnapshot,
     queueItemId: string,
     isOnline: boolean,
-  ): Promise<{
-    snapshot: ERPStateSnapshot;
-    queue: SyncQueueItem[];
-    syncedCount: number;
-    conflictCount: number;
-    failedCount: number;
-    lastErrorMessage?: string;
-  }> {
+    options?: FlushSyncQueueOptions,
+  ): Promise<FlushSyncQueueResult> {
     const queue = await this.storage.getQueueItems();
     const target = queue.find((q) => q.id === queueItemId);
     if (target && (target.status === 'pending' || (target.status === 'conflict' && !target.confirmedAt))) {
@@ -2829,7 +2906,7 @@ export class SyncEngine {
         errorMessage: undefined,
       });
     }
-    return this.flushSyncQueue(currentSnapshot, isOnline);
+    return this.flushSyncQueue(currentSnapshot, isOnline, options);
   }
 }
 
@@ -2838,11 +2915,12 @@ function markLocalDocsConfirmed(
   idempotencyKey: string,
   conflictNote?: string,
   mutateInPlace = false,
+  forceConfirmed = false,
 ): ERPStateSnapshot {
   const next = mutateInPlace ? snapshot : structuredClone(snapshot);
   const inv = next.invoices.find((i) => i.idempotencyKey === idempotencyKey || i.lastEditKey === idempotencyKey);
   if (inv) {
-    inv.status = conflictNote ? 'conflict_adjusted' : 'confirmed';
+    inv.status = !forceConfirmed && conflictNote ? 'conflict_adjusted' : 'confirmed';
     for (const je of next.journalEntries) {
       if (
         (je.sourceDocId === inv.id ||
@@ -2902,7 +2980,10 @@ export function reconcileConfirmedQueueStatuses(
   let changed = false;
   for (const inv of latestSnapshot.invoices) {
     const matched = confirmedByKey.get(inv.idempotencyKey) ?? (inv.lastEditKey ? confirmedByKey.get(inv.lastEditKey) : undefined);
-    if (matched && inv.status === 'pending_sync') {
+    if (
+      matched &&
+      (inv.status === 'pending_sync' || (inv.status === 'conflict_adjusted' && Boolean(matched.resolvedAt)))
+    ) {
       changed = true;
       break;
     }
@@ -2946,11 +3027,13 @@ export function reconcileConfirmedQueueStatuses(
 
   let working = structuredClone(latestSnapshot);
   for (const item of confirmedByKey.values()) {
+    const isResolved = item.status === 'confirmed' && Boolean(item.resolvedAt);
     working = markLocalDocsConfirmed(
       working,
       item.idempotencyKey,
       item.status === 'conflict' ? item.conflictResolutionNote : undefined,
       true,
+      isResolved,
     );
   }
   if (lastSyncedAt) {
