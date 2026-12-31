@@ -12,6 +12,8 @@ export type PermissionKey =
   | 'customers_view'
   | 'customers_manage'
   | 'customers_settle'
+  | 'customers_export'
+  | 'customers_import'
   // المخزون ودليل المنتجات والباركود
   | 'inventory_view'
   | 'inventory_manage'

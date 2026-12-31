@@ -3009,6 +3009,12 @@ export default function App() {
     options: { updateExisting: boolean },
   ): Promise<ImportCustomersResult> => {
     if (!snapshot) throw new Error('قاعدة البيانات غير جاهزة');
+    const allowedToImport =
+      (isCentralAdmin && !previewUser) ||
+      hasPermission(effectivePermissions, 'customers_import');
+    if (!allowedToImport) {
+      throw new Error('ليس لديك صلاحية استيراد قائمة العملاء (Excel).');
+    }
     const next = structuredClone(snapshot);
     const now = new Date().toISOString();
 
@@ -4313,6 +4319,14 @@ export default function App() {
                 snapshot={snapshot}
                 activeBranchId={activeBranchId}
                 canManageLoyalty={isCentralAdmin && !previewUser}
+                canExportCustomers={
+                  (isCentralAdmin && !previewUser) ||
+                  hasPermission(effectivePermissions, 'customers_export')
+                }
+                canImportCustomers={
+                  (isCentralAdmin && !previewUser) ||
+                  hasPermission(effectivePermissions, 'customers_import')
+                }
                 onSaveLoyaltyConfig={handleSaveLoyaltyConfig}
                 onSaveCustomer={handleSaveCustomer}
                 onImportCustomers={handleImportCustomers}

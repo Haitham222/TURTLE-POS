@@ -145,6 +145,18 @@ export const ALL_PERMISSIONS: PermissionMeta[] = [
     description: 'استلام المبالغ المستحقة من العملاء وتحديث أرصدتهم',
     group: 'customers',
   },
+  {
+    key: 'customers_export',
+    label: 'تصدير قائمة العملاء (Excel)',
+    description: 'تصدير قائمة العملاء وبياناتهم إلى ملف Excel',
+    group: 'customers',
+  },
+  {
+    key: 'customers_import',
+    label: 'استيراد قائمة العملاء (Excel)',
+    description: 'رفع ملف Excel لإضافة أو تحديث قائمة العملاء دفعة واحدة',
+    group: 'customers',
+  },
 
   // 2b. بطاقات الإهداء
   {

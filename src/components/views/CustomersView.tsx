@@ -39,6 +39,8 @@ interface CustomersViewProps {
   snapshot: ERPStateSnapshot;
   activeBranchId: string;
   canManageLoyalty?: boolean;
+  canExportCustomers?: boolean;
+  canImportCustomers?: boolean;
   onSaveLoyaltyConfig?: (input: {
     enabled: boolean;
     minPurchaseOMR: string;
@@ -57,6 +59,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   snapshot,
   activeBranchId,
   canManageLoyalty = false,
+  canExportCustomers = false,
+  canImportCustomers = false,
   onSaveLoyaltyConfig,
   onSaveCustomer,
   onImportCustomers,
@@ -244,6 +248,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   }, [importParsed, branchCustomers]);
 
   const handleExportExcel = () => {
+    if (!canExportCustomers) return;
     setExcelFeedback(null);
     const sourceCustomers = searchQuery.trim() ? filteredCustomers : branchCustomers;
     if (sourceCustomers.length === 0) {
@@ -287,6 +292,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   };
 
   const handleOpenImportModal = () => {
+    if (!canImportCustomers || !onImportCustomers) return;
     setImportError(null);
     setImportFileName('');
     setImportParsed(null);
@@ -581,17 +587,19 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               />
             </div>
 
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
-              title="تصدير قائمة العملاء إلى ملف Excel"
-            >
-              <Download className="w-3.5 h-3.5" />
-              تصدير Excel
-            </button>
+            {canExportCustomers && (
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                title="تصدير قائمة العملاء إلى ملف Excel"
+              >
+                <Download className="w-3.5 h-3.5" />
+                تصدير Excel
+              </button>
+            )}
 
-            {onImportCustomers && (
+            {canImportCustomers && onImportCustomers && (
               <button
                 type="button"
                 onClick={handleOpenImportModal}
@@ -817,7 +825,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       )}
 
       {/* Import Customers from Excel Modal */}
-      {importModalOpen && (
+      {canImportCustomers && importModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
           onClick={() => !importBusy && setImportModalOpen(false)}
