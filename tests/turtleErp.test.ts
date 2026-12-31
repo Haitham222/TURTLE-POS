@@ -71,8 +71,11 @@ import {
   renderBarcodeSvgMarkup,
 } from '../src/lib/barcodeSvg.ts';
 import {
+  BARCODE_SHEET_MARGIN_MM,
   buildBarcodeSheetHtml,
+  computeAutoFitGrid,
   expandBarcodePrintQueue,
+  paginateBalancedLabels,
   paginateLabels,
 } from '../src/lib/barcodePrint.ts';
 import {
@@ -4722,5 +4725,51 @@ describe('TURTLE ERP — Instant Automatic Cloud Sync Coalescing & FIFO Retry', 
     const inv = res.snapshot.invoices.find((i) => i.idempotencyKey === 'auto-conflict-1');
     expect(inv?.status).toBe('confirmed');
   });
+
+  it('uses ultra-narrow 2mm margins, auto-scales selected barcode counts evenly across A4, and balances large counts across multiple pages', () => {
+    // 1. Balanced multi-page pagination
+    const items50 = Array.from({ length: 50 }, (_, i) => i);
+    const pages50 = paginateBalancedLabels(items50, 24);
+    expect(pages50.map((p) => p.length)).toEqual([17, 17, 16]);
+
+    const pages26 = paginateBalancedLabels(Array.from({ length: 26 }, (_, i) => i), 24);
+    expect(pages26.map((p) => p.length)).toEqual([13, 13]);
+
+    // 2. Auto-fit grid enlarges labels when fewer items are printed
+    const g1 = computeAutoFitGrid(1);
+    const g4 = computeAutoFitGrid(4);
+    const g24 = computeAutoFitGrid(24);
+    expect(g1.columns).toBe(1);
+    expect(g1.rows).toBe(1);
+    expect(g4.columns * g4.rows).toBe(4);
+    expect(g4.barcodeMaxHeightMm).toBeGreaterThan(g24.barcodeMaxHeightMm);
+    expect(g4.fontSizePx).toBeGreaterThan(g24.fontSizePx);
+    expect(g24.columns * g24.rows).toBeGreaterThanOrEqual(24);
+
+    // 3. Generated HTML uses 2mm margin, full usable sheet size, and balanced pages
+    const seed = buildInitialSeedSnapshot('admin-1');
+    const product = seed.products[0];
+    const html = buildBarcodeSheetHtml({
+      product,
+      items: [{ barcode: product.barcode || '6291041500213', copies: 30 }],
+      options: {
+        showName: true,
+        showImage: false,
+        showColor: true,
+        showSize: true,
+        showPrice: true,
+        showSku: false,
+        labelBorder: true,
+        gridPresetId: 'auto',
+      },
+    });
+    expect(html).toContain(`margin: ${BARCODE_SHEET_MARGIN_MM}mm;`);
+    expect(BARCODE_SHEET_MARGIN_MM).toBe(2);
+    expect(html).toContain('width: 206mm;');
+    expect(html).toContain('height: 293mm;');
+    expect(html).toContain('color: #000000;');
+    expect((html.match(/<section class="sheet/g) || []).length).toBe(2);
+  });
 });
+
 

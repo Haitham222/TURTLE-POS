@@ -55,6 +55,7 @@ export const AR_TO_EN_EXACT: Record<string, string> = {
   'الفروع والمزامنة RLS': 'Branches & Sync (RLS)',
   'المستخدمون والصلاحيات': 'Users & Permissions',
   'الرئيسية': 'Home',
+  'توزيع تلقائي ذكي (يكبّر ويوزع بالتساوي على الصفحة A4)': 'Smart Auto-Fit (Scales & distributes evenly on A4)',
   'نقاط البيع': 'Point of Sale',
   'العملاء': 'Customers',
   'بطاقات الهدايا': 'Gift Cards',

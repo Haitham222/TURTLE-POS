@@ -28,7 +28,25 @@ export interface A4GridPreset {
   fontSizePx: number;
 }
 
+export const BARCODE_SHEET_MARGIN_MM = 2;
+export const BARCODE_SHEET_GAP_MM = 1.2;
+export const A4_PAGE_WIDTH_MM = 210;
+export const A4_PAGE_HEIGHT_MM = 297;
+
 export const A4_GRID_PRESETS: A4GridPreset[] = [
+  {
+    id: 'auto',
+    label: 'توزيع تلقائي ذكي (يكبّر ويوزع بالتساوي على الصفحة A4)',
+    columns: 3,
+    rows: 8,
+    perPage: 24,
+    barcodeHeightPx: 42,
+    barcodeMaxHeightMm: 28,
+    labelPadYmm: 2,
+    labelPadXmm: 2.4,
+    imageSizeMm: 14,
+    fontSizePx: 10.5,
+  },
   {
     id: '2x5',
     label: '2 × 5 (10 ملصقات / صفحة A4 — كبيرة)',
@@ -121,7 +139,7 @@ function escapeHtml(raw: string): string {
 }
 
 export function getGridPreset(presetId: string): A4GridPreset {
-  return A4_GRID_PRESETS.find((p) => p.id === presetId) ?? A4_GRID_PRESETS[1];
+  return A4_GRID_PRESETS.find((p) => p.id === presetId) ?? A4_GRID_PRESETS[0];
 }
 
 export function expandBarcodePrintQueue(items: BarcodePrintItem[]): Array<Omit<BarcodePrintItem, 'copies'>> {
@@ -152,6 +170,102 @@ export function paginateLabels<T>(labels: T[], perPage: number): T[][] {
   return pages;
 }
 
+export function paginateBalancedLabels<T>(labels: T[], maxPerPage: number): T[][] {
+  if (labels.length === 0) return [];
+  const safeMax = Math.max(1, maxPerPage);
+  const pageCount = Math.ceil(labels.length / safeMax);
+  const baseSize = Math.floor(labels.length / pageCount);
+  const remainder = labels.length % pageCount;
+  const pages: T[][] = [];
+  let offset = 0;
+  for (let i = 0; i < pageCount; i++) {
+    const size = baseSize + (i < remainder ? 1 : 0);
+    pages.push(labels.slice(offset, offset + size));
+    offset += size;
+  }
+  return pages;
+}
+
+export interface AutoFitGridMetrics {
+  columns: number;
+  rows: number;
+  cellWidthMm: number;
+  cellHeightMm: number;
+  labelPadYmm: number;
+  labelPadXmm: number;
+  imageSizeMm: number;
+  fontSizePx: number;
+  barcodeHeightPx: number;
+  barcodeMaxHeightMm: number;
+}
+
+function clampNum(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
+/**
+ * Picks the optimal (columns x rows) grid for `count` labels so they are distributed evenly
+ * across the entire usable A4 sheet with narrow margins and scaled cleanly to fill the space.
+ */
+export function computeAutoFitGrid(
+  count: number,
+  usableWidthMm = A4_PAGE_WIDTH_MM - BARCODE_SHEET_MARGIN_MM * 2,
+  usableHeightMm = A4_PAGE_HEIGHT_MM - BARCODE_SHEET_MARGIN_MM * 2,
+  gapMm = BARCODE_SHEET_GAP_MM,
+): AutoFitGridMetrics {
+  const safeCount = Math.max(1, Math.floor(count));
+  const maxCols = safeCount === 1 ? 1 : Math.min(5, safeCount);
+  const idealAspect = 1.55; // Ideal width/height ratio for a crisp barcode label card
+
+  let bestCols = 1;
+  let bestRows = safeCount;
+  let bestScore = Number.POSITIVE_INFINITY;
+
+  for (let cols = 1; cols <= maxCols; cols++) {
+    const rows = Math.ceil(safeCount / cols);
+    if (rows > 12 && safeCount <= 60) continue;
+    const cellW = (usableWidthMm - gapMm * (cols - 1)) / cols;
+    const cellH = (usableHeightMm - gapMm * (rows - 1)) / rows;
+    if (cellW <= 0 || cellH <= 0) continue;
+
+    const aspect = cellW / cellH;
+    // Log-ratio penalty keeps labels nicely proportioned (neither razor-thin nor overly tall)
+    const aspectPenalty = Math.abs(Math.log(aspect / idealAspect));
+    // Slight penalty for empty slots so labels distribute as evenly as possible
+    const emptySlots = cols * rows - safeCount;
+    const wastePenalty = (emptySlots / safeCount) * 0.65;
+    // Reward larger printable barcode cell area when aspect ratios are comparable
+    const score = aspectPenalty + wastePenalty;
+
+    if (score < bestScore) {
+      bestScore = score;
+      bestCols = cols;
+      bestRows = rows;
+    }
+  }
+
+  const cellWidthMm = Number(
+    ((usableWidthMm - gapMm * (bestCols - 1)) / bestCols).toFixed(2),
+  );
+  const cellHeightMm = Number(
+    ((usableHeightMm - gapMm * (bestRows - 1)) / bestRows).toFixed(2),
+  );
+  const minDim = Math.min(cellWidthMm, cellHeightMm);
+
+  return {
+    columns: bestCols,
+    rows: bestRows,
+    cellWidthMm,
+    cellHeightMm,
+    labelPadYmm: Number(clampNum(cellHeightMm * 0.055, 1.0, 5.5).toFixed(2)),
+    labelPadXmm: Number(clampNum(cellWidthMm * 0.045, 1.2, 6.5).toFixed(2)),
+    imageSizeMm: Number(clampNum(minDim * 0.32, 6.2, 34).toFixed(1)),
+    fontSizePx: Number(clampNum(minDim * 0.24, 6.8, 22).toFixed(1)),
+    barcodeHeightPx: Math.round(clampNum(cellHeightMm * 1.1, 24, 96)),
+    barcodeMaxHeightMm: Number(clampNum(cellHeightMm * 0.44, 11.5, 90).toFixed(1)),
+  };
+}
+
 export function buildBarcodeSheetHtml(params: {
   product: Product;
   items: BarcodePrintItem[];
@@ -160,7 +274,8 @@ export function buildBarcodeSheetHtml(params: {
   const { product, items, options } = params;
   const preset = getGridPreset(options.gridPresetId);
   const expanded = expandBarcodePrintQueue(items);
-  const pages = paginateLabels(expanded, preset.perPage);
+  // Split large counts evenly across pages so every page is balanced and nicely scaled
+  const pages = paginateBalancedLabels(expanded, preset.perPage);
 
   const safeImageSrc =
     options.showImage && product.images?.[0] && isSafeImageSrc(product.images[0])
@@ -174,34 +289,30 @@ export function buildBarcodeSheetHtml(params: {
       ? resolveAbsoluteAssetUrl(resolvedBrandLogo)
       : '';
 
-  const pageWidthMm = 210;
-  const pageHeightMm = 297;
-  const marginMm = 7;
-  const gapMm = 2;
-  const usableWidthMm = pageWidthMm - marginMm * 2;
-  const usableHeightMm = pageHeightMm - marginMm * 2;
-  const cellHeightMm = Number(
-    ((usableHeightMm - gapMm * (preset.rows - 1)) / preset.rows).toFixed(2),
-  );
-  const cellWidthMm = Number(
-    ((usableWidthMm - gapMm * (preset.columns - 1)) / preset.columns).toFixed(2),
-  );
+  const marginMm = BARCODE_SHEET_MARGIN_MM;
+  const gapMm = BARCODE_SHEET_GAP_MM;
+  const usableWidthMm = A4_PAGE_WIDTH_MM - marginMm * 2;
+  const usableHeightMm = A4_PAGE_HEIGHT_MM - marginMm * 2;
 
-  // Cache SVG per unique barcode string to keep multi-copy HTML super fast & compact
+  // Cache SVG per unique (code, barHeight) so multi-copy HTML stays fast & crisp
   const svgCache = new Map<string, string>();
-  const getSvg = (code: string) => {
-    let cached = svgCache.get(code);
+  const getSvg = (code: string, barHeight: number) => {
+    const key = `${code}::${barHeight}`;
+    let cached = svgCache.get(key);
     if (!cached) {
       cached = renderBarcodeSvgMarkup(code, {
-        barHeight: preset.barcodeHeightPx,
+        barHeight,
         showText: true,
       });
-      svgCache.set(code, cached);
+      svgCache.set(key, cached);
     }
     return cached;
   };
 
-  const renderLabelCard = (lbl: Omit<BarcodePrintItem, 'copies'>) => {
+  const renderLabelCard = (
+    lbl: Omit<BarcodePrintItem, 'copies'>,
+    metrics: AutoFitGridMetrics,
+  ) => {
     const variantBits: string[] = [];
     if (options.showColor && lbl.color) variantBits.push(`اللون: ${escapeHtml(lbl.color)}`);
     if (options.showSize && lbl.size) variantBits.push(`مقاس: ${escapeHtml(lbl.size)}`);
@@ -238,18 +349,32 @@ export function buildBarcodeSheetHtml(params: {
               </div>`
             : ''
         }
-        <div class="bc">${getSvg(lbl.barcode)}</div>
+        <div class="bc">${getSvg(lbl.barcode, metrics.barcodeHeightPx)}</div>
       </div>
     `;
   };
 
   const pagesHtml = pages
-    .map(
-      (pageLabels, pIdx) => `
-      <section class="sheet${pIdx < pages.length - 1 ? ' page-break' : ''}">
-        ${pageLabels.map(renderLabelCard).join('')}
-      </section>`,
-    )
+    .map((pageLabels, pIdx) => {
+      const m = computeAutoFitGrid(pageLabels.length, usableWidthMm, usableHeightMm, gapMm);
+      const sheetStyle = [
+        `grid-template-columns:repeat(${m.columns},minmax(0,1fr))`,
+        `grid-template-rows:repeat(${m.rows},minmax(0,1fr))`,
+        `--lbl-pad-y:${m.labelPadYmm}mm`,
+        `--lbl-pad-x:${m.labelPadXmm}mm`,
+        `--lbl-img:${m.imageSizeMm}mm`,
+        `--lbl-font:${m.fontSizePx}px`,
+        `--lbl-meta-font:${Math.max(6.2, m.fontSizePx - 1.2).toFixed(1)}px`,
+        `--lbl-bc-max:${m.barcodeMaxHeightMm}mm`,
+        `--lbl-logo-h:${Math.max(4.5, m.imageSizeMm * 0.55).toFixed(1)}mm`,
+        `--lbl-logo-w:${Math.max(12, m.imageSizeMm * 1.45).toFixed(1)}mm`,
+      ].join(';');
+
+      return `
+      <section class="sheet${pIdx < pages.length - 1 ? ' page-break' : ''}" style="${sheetStyle}">
+        ${pageLabels.map((lbl) => renderLabelCard(lbl, m)).join('')}
+      </section>`;
+    })
     .join('');
 
   return `<!doctype html>
@@ -276,49 +401,52 @@ export function buildBarcodeSheetHtml(params: {
     }
     .sheet {
       width: ${usableWidthMm}mm;
+      height: ${usableHeightMm}mm;
       display: grid;
-      grid-template-columns: repeat(${preset.columns}, ${cellWidthMm}mm);
-      grid-auto-rows: ${cellHeightMm}mm;
       gap: ${gapMm}mm;
-      align-content: start;
-      justify-content: start;
+      align-items: stretch;
+      justify-items: stretch;
+      overflow: hidden;
     }
     .page-break {
       page-break-after: always;
       break-after: page;
     }
     .label {
-      width: ${cellWidthMm}mm;
-      height: ${cellHeightMm}mm;
-      padding: ${preset.labelPadYmm}mm ${preset.labelPadXmm}mm;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      padding: var(--lbl-pad-y, 2mm) var(--lbl-pad-x, 2.4mm);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       align-items: stretch;
-      gap: 0.6mm;
+      gap: 0.8mm;
       overflow: hidden;
       background: #ffffff;
+      color: #000000;
       page-break-inside: avoid;
       break-inside: avoid;
-      font-size: ${preset.fontSizePx}px;
-      line-height: 1.22;
+      font-size: var(--lbl-font, 10px);
+      line-height: 1.2;
     }
     .label.bordered {
-      border: 0.25mm dashed #94a3b8;
-      border-radius: 1.4mm;
+      border: 0.25mm dashed #000000;
+      border-radius: 1.2mm;
     }
     .top {
       display: flex;
       align-items: center;
-      gap: 1.6mm;
+      gap: 1.8mm;
       min-height: 0;
     }
     .thumb {
-      width: ${preset.imageSizeMm}mm;
-      height: ${preset.imageSizeMm}mm;
+      width: var(--lbl-img, 12mm);
+      height: var(--lbl-img, 12mm);
       object-fit: cover;
       border-radius: 0.8mm;
-      border: 0.2mm solid #e2e8f0;
+      border: 0.2mm solid #000000;
       flex-shrink: 0;
     }
     .info {
@@ -327,15 +455,15 @@ export function buildBarcodeSheetHtml(params: {
       text-align: right;
     }
     .company {
-      font-size: ${Math.max(6, preset.fontSizePx - 1.5)}px;
-      color: #475569;
+      font-size: var(--lbl-meta-font, 8px);
+      color: #000000;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .pname {
       font-weight: 800;
-      color: #0f172a;
+      color: #000000;
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
@@ -345,7 +473,7 @@ export function buildBarcodeSheetHtml(params: {
     .price {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-weight: 800;
-      color: #065f46;
+      color: #000000;
       text-align: right;
       margin-top: 0.4mm;
       white-space: nowrap;
@@ -356,15 +484,15 @@ export function buildBarcodeSheetHtml(params: {
       align-items: center;
       justify-content: space-between;
       gap: 0.6mm 1.8mm;
-      font-size: ${Math.max(6, preset.fontSizePx - 1)}px;
-      color: #1e293b;
+      font-size: var(--lbl-meta-font, 8.5px);
+      color: #000000;
       font-weight: 700;
-      border-top: 0.15mm solid #e2e8f0;
+      border-top: 0.15mm solid #000000;
       padding-top: 0.5mm;
     }
     .sku {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: #475569;
+      color: #000000;
       font-weight: 600;
     }
     .bc {
@@ -376,15 +504,15 @@ export function buildBarcodeSheetHtml(params: {
       justify-content: center;
       background: #ffffff;
       padding: 0.5mm 0.4mm 0.2mm;
-      border-top: 0.15mm solid #f1f5f9;
+      border-top: 0.15mm solid #000000;
     }
     .label > .bc:first-child {
       border-top: none;
       padding-top: 0.2mm;
     }
     .brand-logo {
-      max-height: ${Math.max(4.5, preset.imageSizeMm * 0.55).toFixed(1)}mm;
-      max-width: ${Math.max(12, preset.imageSizeMm * 1.4).toFixed(1)}mm;
+      max-height: var(--lbl-logo-h, 7mm);
+      max-width: var(--lbl-logo-w, 18mm);
       object-fit: contain;
       display: block;
       margin-bottom: 0.4mm;
@@ -394,7 +522,7 @@ export function buildBarcodeSheetHtml(params: {
       width: 100%;
       height: 100%;
       max-width: 100%;
-      max-height: ${preset.barcodeMaxHeightMm}mm;
+      max-height: var(--lbl-bc-max, 22mm);
     }
     ${OMR_SYMBOL_CSS}
   </style>
@@ -418,12 +546,17 @@ export function printBarcodeSheetA4(params: {
   if (expanded.length === 0) return false;
 
   const preset = getGridPreset(params.options.gridPresetId);
-  const totalPages = Math.ceil(expanded.length / Math.max(1, preset.perPage));
+  const pages = paginateBalancedLabels(expanded, preset.perPage);
+  const totalPages = pages.length;
+  const firstPageGrid = computeAutoFitGrid(pages[0]?.length ?? expanded.length);
   const isEn = typeof window !== 'undefined' && window.localStorage?.getItem('turtle_erp_lang') === 'en';
   const html = localizeHtmlForActiveLang(buildBarcodeSheetHtml(params));
   const dateTag = new Date().toISOString().slice(0, 10);
   const rawTitle = `ملصقات باركود — ${params.product.name}`;
-  const rawSubtitle = `${expanded.length} ملصق · ${totalPages} صفحة A4 (${preset.columns} × ${preset.rows})`;
+  const rawSubtitle =
+    totalPages > 1
+      ? `${expanded.length} ملصق · ${totalPages} صفحات متوازنة (${firstPageGrid.columns} × ${firstPageGrid.rows} بأقرب هامش)`
+      : `${expanded.length} ملصق · صفحة A4 واحدة موزعة بالتساوي (${firstPageGrid.columns} × ${firstPageGrid.rows})`;
 
   requestPrintPreview({
     title: isEn ? translateArToEn(rawTitle) : rawTitle,
@@ -432,7 +565,7 @@ export function printBarcodeSheetA4(params: {
     filename: sanitizePdfFilename(`barcodes-${params.product.sku || params.product.id}-${dateTag}.pdf`),
     orientation: 'portrait',
     pageSelector: '.sheet',
-    marginMm: 7,
+    marginMm: BARCODE_SHEET_MARGIN_MM,
   });
 
   return true;

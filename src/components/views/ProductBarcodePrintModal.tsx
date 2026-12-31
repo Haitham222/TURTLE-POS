@@ -102,7 +102,7 @@ export const ProductBarcodePrintModal: React.FC<ProductBarcodePrintModalProps> =
     showPrice: true,
     showSku: false,
     labelBorder: true,
-    gridPresetId: '3x8',
+    gridPresetId: 'auto',
     companyName,
     showCompanyName: false,
     companyLogoUrl: effectiveCompanyLogoUrl,
@@ -516,7 +516,9 @@ export const ProductBarcodePrintModal: React.FC<ProductBarcodePrintModalProps> =
                 <div className="flex items-center justify-between text-[11px] text-slate-600">
                   <span className="font-bold text-slate-800">معاينة مباشرة للملصق</span>
                   <span className="font-mono-num">
-                    {preset.columns}×{preset.rows} ({preset.perPage}/صفحة)
+                    {options.gridPresetId === 'auto'
+                      ? `توزيع تلقائي (حتى ${preset.perPage}/صفحة)`
+                      : `${preset.columns}×${preset.rows} (${preset.perPage}/صفحة)`}
                   </span>
                 </div>
 
