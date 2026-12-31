@@ -342,7 +342,7 @@ export const StocktakeBarcodePanel: React.FC<StocktakeBarcodePanelProps> = ({
         <div className="flex items-center gap-2.5">
           <ClipboardCheck className="w-4 h-4 text-emerald-700 shrink-0" />
           <div>
-            <h3 className="text-sm font-bold text-slate-900">الجرد الفعلي وتسوية المخزون بالباركود (Stocktake FIFO)</h3>
+            <h3 className="text-sm font-bold text-slate-900">جرد المخزون بالباركود</h3>
             <p className="text-xs text-slate-500">
               امسح باركود الحذاء أو المقاس لعد الكمية الفعلية (+1 مع كل مسح) ثم اعتمد الجرد لتسوية جميع الأصناف دفعة واحدة.
             </p>
@@ -1109,7 +1109,7 @@ export const BranchTransferBarcodePanel: React.FC<BranchTransferBarcodePanelProp
         <div className="flex items-center gap-2.5">
           <ArrowLeftRight className="w-4 h-4 text-emerald-700 shrink-0" />
           <div>
-            <h3 className="text-sm font-bold text-slate-900">تحويل مخزون بين الفروع بالباركود (FIFO)</h3>
+            <h3 className="text-sm font-bold text-slate-900">تحويل بين الفروع بالباركود</h3>
             <p className="text-xs text-slate-500">
               اختر الفرع المستلم ثم امسح باركود المنتجات لعد الكميات المحولة مع الحفاظ على التكلفة الأصلية لكل دفعة.
             </p>
@@ -1204,7 +1204,7 @@ export const BranchTransferBarcodePanel: React.FC<BranchTransferBarcodePanelProp
               onChange={(e) => setManualColor(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-900"
             >
-              <option value="">أي لون (FIFO)</option>
+              <option value="">أي لون</option>
               {(manualProduct?.colors ?? []).map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -1307,7 +1307,7 @@ export const BranchTransferBarcodePanel: React.FC<BranchTransferBarcodePanelProp
                       }}
                       className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-900"
                     >
-                      <option value="">أي لون (FIFO)</option>
+                      <option value="">أي لون</option>
                       {(prod?.colors ?? []).map((c) => (
                         <option key={c} value={c}>
                           {c}

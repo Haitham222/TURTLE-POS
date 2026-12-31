@@ -1812,12 +1812,12 @@ export default function App() {
         await setDoc(doc(db, 'registerShifts', shift.id), cleanShift);
       } catch (err) {
         setBannerMessage(
-          `تم فتح الوردية محلياً، لكن تعذر حفظها سحابياً: ${err instanceof Error ? err.message : 'خطأ في الاتصال'}.`,
+          `تم فتح نقطة البيع محلياً، لكن تعذر حفظها سحابياً: ${err instanceof Error ? err.message : 'خطأ في الاتصال'}.`,
         );
         handleFirestoreError(err, OperationType.CREATE, `registerShifts/${shift.id}`);
       }
     } else {
-      setBannerMessage('تم فتح الوردية محلياً فقط. يرجى الاتصال وتسجيل الدخول لحفظها في السحابة.');
+      setBannerMessage('تم فتح نقطة البيع محلياً فقط. يرجى الاتصال وتسجيل الدخول لحفظها في السحابة.');
     }
     return shift;
   };
@@ -2341,7 +2341,7 @@ export default function App() {
     }
     if ((snapshot.stockReceipts ?? []).some((r) => r.branchId === branchId)) blockers.push('سندات إضافة مخزون');
     if ((snapshot.stocktakes ?? []).some((s) => s.branchId === branchId)) blockers.push('سجلات جرد');
-    if ((snapshot.registerShifts ?? []).some((s) => s.branchId === branchId)) blockers.push('ورديات');
+    if ((snapshot.registerShifts ?? []).some((s) => s.branchId === branchId)) blockers.push('سجلات نقاط البيع');
     if ((snapshot.fixedAssets ?? []).some((a) => a.branchId === branchId)) blockers.push('أصول ثابتة');
     if (snapshot.parties.some((p) => p.branchId === branchId)) blockers.push('عملاء/موردون');
     if (snapshot.users.some((u) => u.branchId === branchId)) blockers.push('مستخدمون معيّنون على الفرع');
@@ -3632,13 +3632,13 @@ export default function App() {
   }[] = [
     {
       id: 'home',
-      label: t('الرئيسية والإحصائيات', 'Home & Analytics'),
+      label: t('الرئيسية', 'Home'),
       icon: Home,
       visible: true,
     },
     {
       id: 'pos',
-      label: t('نقطة البيع والورديات', 'POS & Shifts'),
+      label: t('نقاط البيع', 'Point of Sale'),
       icon: ShoppingCart,
       visible: hasAnyPermission(effectivePermissions, [
         'pos_sell',
@@ -3650,7 +3650,7 @@ export default function App() {
     },
     {
       id: 'customers',
-      label: t('قائمة العملاء', 'Customers'),
+      label: t('العملاء', 'Customers'),
       icon: Contact,
       visible: hasAnyPermission(effectivePermissions, [
         'customers_view',
@@ -3661,7 +3661,7 @@ export default function App() {
     },
     {
       id: 'gift_cards',
-      label: t('بطاقات الإهداء', 'Gift Cards'),
+      label: t('بطاقات الهدايا', 'Gift Cards'),
       icon: CreditCard,
       visible: hasAnyPermission(effectivePermissions, [
         'gift_cards_view',
@@ -3672,7 +3672,7 @@ export default function App() {
     },
     {
       id: 'inventory',
-      label: t('المخزون والجرد FIFO', 'Inventory & FIFO'),
+      label: t('المخزون والمنتجات', 'Inventory & Products'),
       icon: Layers,
       visible: hasAnyPermission(effectivePermissions, [
         'inventory_view',
@@ -3687,7 +3687,7 @@ export default function App() {
     },
     {
       id: 'accounting',
-      label: t('المحاسبة والأصول', 'Accounting & Assets'),
+      label: t('الحسابات', 'Accounting'),
       icon: Calculator,
       visible: hasAnyPermission(effectivePermissions, [
         'accounting_view',
@@ -3697,13 +3697,13 @@ export default function App() {
     },
     {
       id: 'vat',
-      label: t('الضرائب الخليجية VAT', 'GCC VAT & Tax'),
+      label: t('الضرائب', 'Taxes'),
       icon: FileSpreadsheet,
       visible: hasAnyPermission(effectivePermissions, ['vat_view', 'vat_manage']),
     },
     {
       id: 'treasury',
-      label: t('الخزائن والذمم', 'Treasury & AR/AP'),
+      label: t('المصروفات والصندوق', 'Expenses & Cash'),
       icon: Landmark,
       visible: hasAnyPermission(effectivePermissions, [
         'treasury_view',
@@ -3716,7 +3716,7 @@ export default function App() {
     },
     {
       id: 'analytics',
-      label: t('التحليلات والربحية', 'Analytics & Profitability'),
+      label: t('التقارير', 'Reports'),
       icon: BarChart3,
       visible: hasAnyPermission(effectivePermissions, [
         'analytics_view',
@@ -3726,13 +3726,13 @@ export default function App() {
     },
     {
       id: 'branches',
-      label: t('الفروع والمزامنة RLS', 'Branches & Sync (RLS)'),
+      label: t('الفروع والمزامنة', 'Branches & Sync'),
       icon: Building2,
       visible: isAdminControlsVisible && hasAnyPermission(effectivePermissions, ['branches_sync', 'branches_manage']),
     },
     {
       id: 'users',
-      label: t('المستخدمون والصلاحيات', 'Users & Permissions'),
+      label: t('المستخدمون', 'Users'),
       icon: Users,
       visible: hasAnyPermission(effectivePermissions, ['users_manage', 'users_preview']),
     },

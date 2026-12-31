@@ -256,9 +256,9 @@ export const VatOmanView: React.FC<VatOmanViewProps> = ({
       {/* Sub-tabs */}
       <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
         {[
-          { id: 'return' as const, label: 'إقرار ضريبة القيمة المضافة (OTA)' },
-          { id: 'sales_details' as const, label: `تفاصيل المبيعات والضريبة (${vatLinesDataset.rows.length})` },
-          { id: 'rules' as const, label: 'محرك وقواعد الضرائب' },
+          { id: 'return' as const, label: 'تقرير الضريبة' },
+          { id: 'sales_details' as const, label: `مبيعات مع الضريبة (${vatLinesDataset.rows.length})` },
+          { id: 'rules' as const, label: 'نسب الضريبة' },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -442,7 +442,7 @@ export const VatOmanView: React.FC<VatOmanViewProps> = ({
               <FileSpreadsheet className="w-4 h-4 text-slate-700" />
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  إقرار ضريبة القيمة المضافة — {selectedBranchObj ? scopeCurrency.countryNameAr : 'سلطنة عُمان ودول الخليج (موحد)'}
+                  تقرير الضريبة — {selectedBranchObj ? scopeCurrency.countryNameAr : 'جميع الفروع'}
                 </h3>
                 <p className="text-xs text-slate-500">
                   الرقم الضريبي: <span className="font-mono-num">{selectedVatNumber}</span> · الجهة: {scopeCurrency.taxAuthorityAr} · الفترة: {dateRangeLabel}

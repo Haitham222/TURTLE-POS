@@ -61,7 +61,7 @@ const OP_TYPE_LABELS: Record<SyncQueueOpType, string> = {
   deliver_stock_receipt: 'اعتماد سند إضافة',
   party_settlement: 'تحصيل / سداد ذمم',
   post_depreciation: 'قيد إهلاك',
-  close_shift: 'إغلاق وردية',
+  close_shift: 'إغلاق نقطة بيع',
   reverse_journal: 'عكس قيد محاسبي',
 };
 
@@ -373,7 +373,7 @@ export const BranchesSyncView: React.FC<BranchesSyncViewProps> = ({
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               {isOnline ? <Wifi className="w-4 h-4 text-emerald-600" /> : <WifiOff className="w-4 h-4 text-amber-600" />}
-              <h3 className="text-sm font-bold text-slate-900">الرفع السحابي المباشر والتلقائي</h3>
+              <h3 className="text-sm font-bold text-slate-900">المزامنة التلقائية</h3>
             </div>
             <span className={`text-xs font-semibold ${isOnline ? 'text-emerald-700' : 'text-amber-700'}`}>
               {isOnline ? 'متصل — رفع فوري تلقائي' : 'وضع عدم الاتصال — يُرفع تلقائياً عند العودة'}
@@ -466,7 +466,7 @@ export const BranchesSyncView: React.FC<BranchesSyncViewProps> = ({
         <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 space-y-4">
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
             <ShieldCheck className="w-4 h-4 text-slate-700" />
-            <h3 className="text-sm font-bold text-slate-900">صلاحيات الفروع وعزل البيانات (Row-Level Security)</h3>
+            <h3 className="text-sm font-bold text-slate-900">صلاحيات الفروع</h3>
           </div>
 
           <p className="text-xs text-slate-600 leading-relaxed">
@@ -994,7 +994,7 @@ export const BranchesSyncView: React.FC<BranchesSyncViewProps> = ({
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h3 className="text-sm font-bold text-slate-900">طابور المزامنة ومعالجة التعارضات (Sync Queue)</h3>
+            <h3 className="text-sm font-bold text-slate-900">حالة المزامنة</h3>
             {onToggleAutoResolveConflicts && (
               <button
                 type="button"

@@ -359,8 +359,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
   }[] = [
     {
       id: 'pos',
-      title: 'نقطة البيع والورديات',
-      subtitle: 'إصدار الفواتير، مسح الباركود، وإغلاق الوردية',
+      title: 'نقاط البيع',
+      subtitle: 'البيع والفواتير وإغلاق الصندوق',
       icon: ShoppingCart,
       visible: hasAnyPermission(effectivePermissions, [
         'pos_sell',
@@ -372,8 +372,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     },
     {
       id: 'customers',
-      title: 'قائمة العملاء',
-      subtitle: 'إضافة وتعديل العملاء ومتابعة هواتفهم وفواتيرهم',
+      title: 'العملاء',
+      subtitle: 'بيانات العملاء وأرقامهم وفواتيرهم',
       icon: Users,
       visible: hasAnyPermission(effectivePermissions, [
         'customers_view',
@@ -384,8 +384,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     },
     {
       id: 'inventory',
-      title: 'المنتجات والمخزون FIFO',
-      subtitle: 'إضافة وحذف الموديلات، الباركودات، والجرد',
+      title: 'المخزون والمنتجات',
+      subtitle: 'المنتجات والباركود والجرد',
       icon: Layers,
       visible: hasAnyPermission(effectivePermissions, [
         'inventory_view',
@@ -400,8 +400,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     },
     {
       id: 'accounting',
-      title: 'المحاسبة والأصول',
-      subtitle: 'القيود المزدوجة، ميزان المراجعة، والإهلاك',
+      title: 'الحسابات',
+      subtitle: 'القيود والأرصدة والأصول',
       icon: Calculator,
       visible: hasAnyPermission(effectivePermissions, [
         'accounting_view',
@@ -411,15 +411,15 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     },
     {
       id: 'vat',
-      title: 'ضريبة القيمة المضافة VAT',
-      subtitle: 'إقرار جهاز الضرائب العُماني وإدارة النسب',
+      title: 'الضرائب',
+      subtitle: 'تقرير الضريبة ونسب الضريبة',
       icon: FileSpreadsheet,
       visible: hasAnyPermission(effectivePermissions, ['vat_view', 'vat_manage']),
     },
     {
       id: 'treasury',
-      title: 'الخزائن والذمم',
-      subtitle: 'المصروفات التشغيلية وسندات العملاء والموردين',
+      title: 'المصروفات والصندوق',
+      subtitle: 'المصروفات وحسابات العملاء والموردين',
       icon: Landmark,
       visible: hasAnyPermission(effectivePermissions, [
         'treasury_view',
@@ -432,8 +432,8 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     },
     {
       id: 'analytics',
-      title: 'التحليلات والربحية',
-      subtitle: 'هامش ربح الأصناف وتقارير المبيعات والمصاريف',
+      title: 'التقارير',
+      subtitle: 'الأرباح وتقارير المبيعات والمصاريف',
       icon: BarChart3,
       visible: hasAnyPermission(effectivePermissions, [
         'analytics_view',
@@ -444,14 +444,14 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
     {
       id: 'branches',
       title: 'الفروع والمزامنة',
-      subtitle: 'إدارة الفروع وحالة المزامنة السحابية',
+      subtitle: 'إدارة الفروع وحالة المزامنة',
       icon: Building2,
       visible: showSyncControls && hasAnyPermission(effectivePermissions, ['branches_sync', 'branches_manage']),
     },
     {
       id: 'users',
-      title: 'المستخدمون والصلاحيات',
-      subtitle: 'إضافة وحذف الموظفين وتخصيص الصلاحيات',
+      title: 'المستخدمون',
+      subtitle: 'إضافة الموظفين وتحديد الصلاحيات',
       icon: Users,
       visible: hasAnyPermission(effectivePermissions, ['users_manage', 'users_preview']),
     },
@@ -712,7 +712,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 min-w-0">
-          <div className="text-xs text-slate-500">قيمة المخزون الحالي (FIFO)</div>
+          <div className="text-xs text-slate-500">قيمة المخزون الحالي</div>
           <div className="mt-1 text-lg sm:text-xl font-bold text-slate-900">
             <MoneyValue amountOMR={stats.inventoryValOMR} branchCurrency={scopeCurrency} showOmrEquivalent />
           </div>
@@ -808,24 +808,24 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-1">
           <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>حالة الوردية النشطة</span>
+            <span>حالة نقطة البيع</span>
             <Clock className="w-3.5 h-3.5 text-slate-400" />
           </div>
           {stats.openShift ? (
             <>
               <div className="text-sm font-bold text-emerald-700 pt-0.5 truncate">
                 {stats.openShiftsCount > 1
-                  ? `${stats.openShiftsCount} ورديات مفتوحة`
+                  ? `${stats.openShiftsCount} نقاط بيع مفتوحة`
                   : stats.openShift.registerName}
               </div>
               <div className="text-[11px] font-mono-num text-slate-600">
-                المتوقع بالدرج: <strong>{stats.openShiftsExpectedOMR} <OmrSymbol /></strong>
+                المتوقع بالصندوق: <strong>{stats.openShiftsExpectedOMR} <OmrSymbol /></strong>
               </div>
             </>
           ) : (
             <>
-              <div className="text-sm font-bold text-slate-600 pt-0.5">لا توجد وردية مفتوحة</div>
-              <div className="text-[11px] text-slate-500">يمكنك فتح وردية من صفحة نقطة البيع</div>
+              <div className="text-sm font-bold text-slate-600 pt-0.5">لا توجد نقطة بيع مفتوحة</div>
+              <div className="text-[11px] text-slate-500">يمكنك فتحها من صفحة نقاط البيع</div>
             </>
           )}
         </div>

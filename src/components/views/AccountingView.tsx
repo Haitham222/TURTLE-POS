@@ -311,11 +311,11 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
           {[
-            { id: 'journals', label: 'القيود اليومية المزدوجة' },
-            { id: 'ledger', label: 'دفتر الأستاذ العام' },
-            { id: 'trial', label: 'ميزان المراجعة' },
-            { id: 'statements', label: 'القوائم المالية' },
-            { id: 'assets', label: 'الأصول الثابتة والإهلاك' },
+            { id: 'journals', label: 'القيود اليومية' },
+            { id: 'ledger', label: 'حركة الحسابات' },
+            { id: 'trial', label: 'ملخص الأرصدة' },
+            { id: 'statements', label: 'الأرباح والميزانية' },
+            { id: 'assets', label: 'الأصول' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -493,7 +493,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
           <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-slate-700" />
-              <h3 className="text-sm font-bold text-slate-900">دفتر الأستاذ العام</h3>
+              <h3 className="text-sm font-bold text-slate-900">حركة الحسابات</h3>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select
@@ -557,7 +557,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
       {subTab === 'trial' && (
         <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900">ميزان المراجعة (Trial Balance — <OmrSymbol />)</h3>
+            <h3 className="text-sm font-bold text-slate-900">ملخص الأرصدة (<OmrSymbol />)</h3>
             <div className="flex flex-wrap items-center gap-3">
               <span className={`text-xs font-semibold ${statements.trialBalance.isBalanced ? 'text-emerald-700' : 'text-red-700'}`}>
                 {statements.trialBalance.isBalanced ? <>الميزان متوازن بدقة 0.001 <OmrSymbol /></> : 'عدم توازن'}
@@ -641,7 +641,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3">قائمة الدخل (الأرباح والخسائر — FIFO)</h3>
+            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3">الأرباح والخسائر</h3>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between">
                 <span className="text-slate-600">إجمالي إيرادات المبيعات</span>
@@ -656,15 +656,15 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                 <span className="font-mono-num">{statements.incomeStatement.netRevenueOMR} <OmrSymbol /></span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600">يُخصم: تكلفة البضاعة المباعة (FIFO)</span>
+                <span className="text-slate-600">تكلفة البضاعة المباعة</span>
                 <span className="font-mono-num text-red-700">({statements.incomeStatement.cogsOMR}) <OmrSymbol /></span>
               </div>
               <div className="flex justify-between font-semibold border-t border-slate-100 pt-2">
-                <span>مجمل الربح (Gross Profit)</span>
+                <span>مجمل الربح</span>
                 <span className="font-mono-num text-emerald-700">{statements.incomeStatement.grossProfitOMR} <OmrSymbol /></span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600">يُخصم: المصروفات التشغيلية والإهلاك</span>
+                <span className="text-slate-600">المصروفات</span>
                 <span className="font-mono-num text-red-700">({statements.incomeStatement.operatingExpensesOMR}) <OmrSymbol /></span>
               </div>
               <div className="flex justify-between text-sm font-bold border-t border-slate-200 pt-3">
@@ -776,7 +776,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
 
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-slate-900">سجل الأصول الثابتة والإهلاك الشهري (<OmrSymbol />)</h3>
+              <h3 className="text-sm font-bold text-slate-900">سجل الأصول (<OmrSymbol />)</h3>
               <div className="flex items-center gap-2">
                 <button
                   type="button"

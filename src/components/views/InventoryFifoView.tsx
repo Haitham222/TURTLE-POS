@@ -535,9 +535,9 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
                 ).length
               } مسودة)`,
             },
-            { id: 'add' as const, label: 'إضافة منتج جديد' },
-            { id: 'operations' as const, label: 'الجرد والتحويل بين الفروع' },
-            { id: 'layers' as const, label: 'طبقات التكلفة FIFO وسجل الجرد' },
+            { id: 'add' as const, label: 'إضافة منتج' },
+            { id: 'operations' as const, label: 'الجرد والتحويل' },
+            { id: 'layers' as const, label: 'سجل التكلفة والجرد' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -1269,7 +1269,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
                 <th className="px-4 py-3 font-semibold">المقاسات المخصصة</th>
                 <th className="px-4 py-3 font-semibold">الرصيد المتاح</th>
                 <th className="px-4 py-3 font-semibold">سعر البيع (<OmrSymbol />)</th>
-                <th className="px-4 py-3 font-semibold">قيمة FIFO (<OmrSymbol />)</th>
+                <th className="px-4 py-3 font-semibold">القيمة (<OmrSymbol />)</th>
                 <th className="px-4 py-3 font-semibold">إجراء</th>
               </tr>
             </thead>
@@ -1584,7 +1584,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-slate-700" />
-            <h3 className="text-sm font-bold text-slate-900">طبقات تكلفة المخزون المستقلة (FIFO Cost Layers)</h3>
+            <h3 className="text-sm font-bold text-slate-900">سجل دفعات وتكلفة المخزون</h3>
           </div>
           <span className="text-xs text-slate-500">ترتيب الاستهلاك: الأقدم استلاماً أولاً (معزولة باللون والمقاس)</span>
         </div>
@@ -1645,7 +1645,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
       {branchStocktakes.length > 0 && (
         <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200">
-            <h3 className="text-sm font-bold text-slate-900">سجل عمليات الجرد الفعلي وتسويات FIFO بالفرع</h3>
+            <h3 className="text-sm font-bold text-slate-900">سجل الجرد وتسويات المخزون</h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">

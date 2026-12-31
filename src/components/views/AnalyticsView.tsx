@@ -137,8 +137,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       )}
       <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
         {[
-          { id: 'reports' as const, label: 'تقارير المبيعات والمصاريف (Excel / PDF)' },
-          { id: 'margins' as const, label: 'تحليل ربحية الأصناف وورديات الكاشير' },
+          { id: 'reports' as const, label: 'المبيعات والمصاريف' },
+          { id: 'margins' as const, label: 'الأرباح ونقاط البيع' },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -168,7 +168,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-emerald-700" />
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">تحليل ربحية الأصناف والأكثر مبيعاً (وفق تكلفة FIFO)</h3>
+                  <h3 className="text-sm font-bold text-slate-900">أرباح المنتجات والأكثر مبيعاً</h3>
                   <p className="text-xs text-slate-500">
                     {isConsolidatedAdminView ? 'تقرير موحد لجميع الفروع' : 'بيانات الفرع النشط فقط'}
                   </p>
@@ -198,7 +198,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                       <th className="px-4 py-3 font-semibold">الصنف</th>
                       <th className="px-4 py-3 font-semibold">صافي الكمية المباعة</th>
                       <th className="px-4 py-3 font-semibold">صافي الإيراد (<CurrencySymbol code={scopeCurrency.currencyCode} />)</th>
-                      <th className="px-4 py-3 font-semibold">تكلفة FIFO (<CurrencySymbol code={scopeCurrency.currencyCode} />)</th>
+                      <th className="px-4 py-3 font-semibold">التكلفة (<CurrencySymbol code={scopeCurrency.currencyCode} />)</th>
                       <th className="px-4 py-3 font-semibold">مجمل الربح (<CurrencySymbol code={scopeCurrency.currencyCode} />)</th>
                       <th className="px-4 py-3 font-semibold">هامش الربح</th>
                     </tr>
@@ -238,18 +238,18 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-slate-700" />
-              <h3 className="text-sm font-bold text-slate-900">سجل ورديات الكاشير وفروقات الصندوق</h3>
+              <h3 className="text-sm font-bold text-slate-900">سجل نقاط البيع وفروقات الصندوق</h3>
             </div>
             {scopedShifts.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-500">لا توجد ورديات مسجلة بعد من شاشة نقطة البيع.</div>
+              <div className="p-6 text-center text-xs text-slate-500">لا توجد نقاط بيع مسجلة بعد.</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-right text-xs">
                   <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                     <tr>
                       <th className="px-4 py-3 font-semibold">نقطة البيع</th>
-                      <th className="px-4 py-3 font-semibold">بداية الوردية</th>
-                      <th className="px-4 py-3 font-semibold">العهدة الافتتاحية</th>
+                      <th className="px-4 py-3 font-semibold">بداية التشغيل</th>
+                      <th className="px-4 py-3 font-semibold">الرصيد الافتتاحي</th>
                       <th className="px-4 py-3 font-semibold">المتوقع بالصندوق</th>
                       <th className="px-4 py-3 font-semibold">المعدود الفعلي</th>
                       <th className="px-4 py-3 font-semibold">الفرق (<OmrSymbol />)</th>

@@ -871,9 +871,9 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
     e.preventDefault();
     try {
       await onOpenShift(registerName.trim() || 'الكاشير الرئيسي - 01', openingCashInput || '0.000');
-      setFeedback({ type: 'ok', text: 'تم فتح وردية الصندوق بنجاح.' });
+      setFeedback({ type: 'ok', text: 'تم فتح نقطة البيع بنجاح.' });
     } catch (err) {
-      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'تعذر فتح الوردية' });
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'تعذر فتح نقطة البيع' });
     }
   };
 
@@ -891,9 +891,9 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
       });
       setShowCloseShiftForm(false);
       setCountedCashInput('');
-      setFeedback({ type: 'ok', text: 'تم إغلاق الوردية وتسوية الفروقات النقدية (إن وجدت) بقيد مزدوج آلي.' });
+      setFeedback({ type: 'ok', text: 'تم إغلاق نقطة البيع ومطابقة الصندوق بنجاح.' });
     } catch (err) {
-      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'تعذر إغلاق الوردية' });
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'تعذر إغلاق نقطة البيع' });
     }
   };
 
@@ -1246,9 +1246,9 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
   };
 
   const docTypeLabels: Record<DocType, string> = {
-    sale: 'فاتورة مبيعات (POS)',
-    purchase: 'فاتورة مشتريات / استلام',
-    sale_return: 'مرتجع مبيعات (بتكلفة FIFO الأصلية)',
+    sale: 'فاتورة بيع',
+    purchase: 'فاتورة شراء',
+    sale_return: 'مرتجع مبيعات',
     purchase_return: 'مرتجع مشتريات',
   };
 
@@ -1258,8 +1258,8 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
           {[
-            { id: 'pos' as const, label: editingInvoice ? `تعديل ${editingInvoice.invoiceNumber}` : 'شاشة الكاشير وإصدار الفواتير' },
-            { id: 'invoices' as const, label: `سجل الفواتير والمستندات (${branchInvoices.length})` },
+            { id: 'pos' as const, label: editingInvoice ? `تعديل ${editingInvoice.invoiceNumber}` : 'شاشة البيع' },
+            { id: 'invoices' as const, label: `الفواتير (${branchInvoices.length})` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -1290,7 +1290,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Users className="w-3.5 h-3.5 text-slate-600" />
-            قائمة العملاء والمبيعات السابقة ({branchCustomers.length})
+            العملاء ({branchCustomers.length})
           </button>
           {canEditInvoice && (
             <button
@@ -1323,20 +1323,20 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700">
                   <Clock className="w-4 h-4" />
-                  وردية مفتوحة: {openShift.registerName}
+                  نقطة بيع مفتوحة: {openShift.registerName}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="text-slate-600">
-                  العهدة الافتتاحية: <strong className="font-mono-num text-slate-900">{openShift.openingCashOMR} <OmrSymbol /></strong>
+                  الرصيد الافتتاحي: <strong className="font-mono-num text-slate-900">{openShift.openingCashOMR} <OmrSymbol /></strong>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="text-slate-600">
-                  مبيعات الوردية (<span className="font-mono-num">{openShift.salesCount}</span>):{' '}
+                  المبيعات (<span className="font-mono-num">{openShift.salesCount}</span>):{' '}
                   <strong className="font-mono-num text-slate-900">{openShift.totalSalesOMR} <OmrSymbol /></strong>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className="text-slate-600">
-                  النقد المتوقع بالصندوق:{' '}
+                  المتوقع بالصندوق:{' '}
                   <strong className="font-mono-num text-emerald-700">{openShift.expectedCashOMR} <OmrSymbol /></strong>
                 </span>
               </div>
@@ -1348,7 +1348,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                 }}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
               >
-                إغلاق الوردية وجرد الصندوق
+                إغلاق نقطة البيع
               </button>
             </div>
 
@@ -1378,7 +1378,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                   type="submit"
                   className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
                 >
-                  اعتماد إغلاق الوردية
+                  تأكيد الإغلاق
                 </button>
                 <button
                   type="button"
@@ -1394,7 +1394,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
           <form onSubmit={handleOpenShiftClick} className="flex flex-wrap items-end justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <div className="font-bold text-slate-900 mb-1">فتح وردية كاشير جديدة</div>
+                <div className="font-bold text-slate-900 mb-1">فتح نقطة بيع جديدة</div>
                 <input
                   type="text"
                   value={registerName}
@@ -1404,7 +1404,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-slate-600 mb-1">العهدة النقدية الافتتاحية (<OmrSymbol />)</label>
+                <label className="block text-slate-600 mb-1">الرصيد الافتتاحي (<OmrSymbol />)</label>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -1418,7 +1418,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
               type="submit"
               className="w-full sm:w-auto rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
             >
-              فتح الوردية الآن
+              فتح نقطة البيع
             </button>
           </form>
         )}
@@ -2684,7 +2684,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
               <span className="font-mono-num font-medium text-slate-900">{previewCalculations.net} <OmrSymbol /></span>
             </div>
             <div className="flex items-center justify-between text-slate-600">
-              <span>ضريبة القيمة المضافة (VAT)</span>
+              <span>الضريبة</span>
               <span className="font-mono-num font-medium text-slate-900">{previewCalculations.vat} <OmrSymbol /></span>
             </div>
             {d(previewCalculations.rewardDiscount).gt(0) && (
@@ -2874,7 +2874,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                   <th className="px-4 py-3 font-semibold">الصافي (<OmrSymbol />)</th>
                   <th className="px-4 py-3 font-semibold">الضريبة (<OmrSymbol />)</th>
                   <th className="px-4 py-3 font-semibold">الإجمالي (<OmrSymbol />)</th>
-                  <th className="px-4 py-3 font-semibold">تكلفة FIFO (<OmrSymbol />)</th>
+                  <th className="px-4 py-3 font-semibold">التكلفة (<OmrSymbol />)</th>
                   <th className="px-4 py-3 font-semibold">حالة الاعتماد</th>
                   <th className="px-4 py-3 font-semibold">إجراءات</th>
                 </tr>
