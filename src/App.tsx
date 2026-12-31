@@ -147,6 +147,11 @@ import {
 } from './lib/firebase.ts';
 import { filterCloudSyncImages, isSafeImageSrc } from './lib/imageUtils.ts';
 import { parseInvoiceQrScan } from './lib/invoiceQr.ts';
+import {
+  canonicalCustomerPhoneKey,
+  type ImportCustomerPayload,
+  type ImportCustomersResult,
+} from './lib/customersExcel.ts';
 import { closePrintPreview } from './lib/pdfEngine.ts';
 import { createStorageAdapter, type ERPStateSnapshot } from './offline/indexedDbStore.ts';
 import { startLiveCloudSync } from './offline/liveSync.ts';
@@ -2999,6 +3004,97 @@ export default function App() {
     return savedParty;
   };
 
+  const handleImportCustomers = async (
+    rows: ImportCustomerPayload[],
+    options: { updateExisting: boolean },
+  ): Promise<ImportCustomersResult> => {
+    if (!snapshot) throw new Error('قاعدة البيانات غير جاهزة');
+    const next = structuredClone(snapshot);
+    const now = new Date().toISOString();
+
+    const existingByPhone = new Map<string, number>();
+    next.parties.forEach((p, idx) => {
+      if (p.branchId === activeBranchId && p.partyType === 'customer' && p.phone) {
+        const norm = canonicalCustomerPhoneKey(p.phone);
+        if (norm) existingByPhone.set(norm, idx);
+      }
+    });
+
+    const newParties: Party[] = [];
+    const toWrite: Party[] = [];
+    let createdCount = 0;
+    let updatedCount = 0;
+    let skippedCount = 0;
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const cleanName = row.name.trim().slice(0, 140);
+      const cleanPhone = formatPhoneClean(row.phone).slice(0, 30);
+      const normPhone = canonicalCustomerPhoneKey(cleanPhone);
+      const cleanTax = row.taxNumber?.trim().slice(0, 40) || undefined;
+      if (!cleanName || !normPhone || normPhone.length < 6) {
+        skippedCount++;
+        continue;
+      }
+
+      const existingIdx = existingByPhone.get(normPhone);
+      if (existingIdx !== undefined) {
+        if (existingIdx < 0 || !options.updateExisting) {
+          skippedCount++;
+          continue;
+        }
+        const existing = next.parties[existingIdx];
+        const updated: Party = {
+          ...existing,
+          name: cleanName,
+          phone: cleanPhone,
+          ...(cleanTax ? { taxNumber: cleanTax } : existing.taxNumber ? { taxNumber: existing.taxNumber } : {}),
+        };
+        next.parties[existingIdx] = updated;
+        toWrite.push(updated);
+        updatedCount++;
+      } else {
+        const newParty: Party = {
+          id: `pty-cust-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+          branchId: activeBranchId,
+          partyType: 'customer',
+          name: cleanName,
+          phone: cleanPhone,
+          ...(cleanTax ? { taxNumber: cleanTax } : {}),
+          balanceOMR: '0.000',
+          createdAt: now,
+        };
+        newParties.push(newParty);
+        existingByPhone.set(normPhone, -1);
+        toWrite.push(newParty);
+        createdCount++;
+      }
+    }
+
+    if (newParties.length > 0) {
+      next.parties.unshift(...newParties);
+    }
+
+    if (toWrite.length > 0) {
+      snapshotRef.current = next;
+      await storageRef.current.saveSnapshot(next);
+      setSnapshot(next);
+
+      if (isOnline && authUser) {
+        const batches = chunkArray(toWrite, 400);
+        for (const chunk of batches) {
+          const batch = writeBatch(db);
+          for (const party of chunk) {
+            batch.set(doc(db, 'parties', party.id), stripUndefined(party));
+          }
+          await batch.commit();
+        }
+      }
+    }
+
+    return { createdCount, updatedCount, skippedCount };
+  };
+
   const handleSaveLoyaltyConfig = async (input: {
     enabled: boolean;
     minPurchaseOMR: string;
@@ -4219,6 +4315,7 @@ export default function App() {
                 canManageLoyalty={isCentralAdmin && !previewUser}
                 onSaveLoyaltyConfig={handleSaveLoyaltyConfig}
                 onSaveCustomer={handleSaveCustomer}
+                onImportCustomers={handleImportCustomers}
                 onViewCustomerInvoices={(phoneOrName) => {
                   setPosInvoiceSearch({ query: phoneOrName, nonce: Date.now() });
                   setActiveSection('pos');

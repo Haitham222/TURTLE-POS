@@ -41,7 +41,15 @@ import {
   selectPrunableQueueIds,
   stripUndefined,
 } from '../src/lib/dbSchema.ts';
-import { calculateLineVAT, generateOmanVATReturn } from '../src/core/vatEngine.ts';
+import {
+  classifyImportRows,
+  parseCustomersSheetMatrix,
+} from '../src/lib/customersExcel.ts';
+import {
+  calculateLineVAT,
+  generateOmanVATReturn,
+  resolveProductPriceForTaxMode,
+} from '../src/core/vatEngine.ts';
 import {
   buildAccountsReport,
   buildBalanceSheetReport,
@@ -4769,6 +4777,73 @@ describe('TURTLE ERP — Instant Automatic Cloud Sync Coalescing & FIFO Retry', 
     expect(html).toContain('height: 293mm;');
     expect(html).toContain('color: #000000;');
     expect((html.match(/<section class="sheet/g) || []).length).toBe(2);
+  });
+
+  it('parses Arabic and English customer Excel sheets, validates rows, detects duplicates, and classifies existing customers', () => {
+    const arResult = parseCustomersSheetMatrix([
+      ['اسم العميل', 'رقم الهاتف', 'الرقم الضريبي'],
+      ['أحمد سعيد البلوشي', 91234567, 'OM11001'],
+      ['سارة علي', '+968 9222 3333', ''],
+      ['   ', '93334444', ''],
+      ['خالد', '123', ''],
+      ['أحمد مكرر', '91234567', ''],
+      ['', '', ''],
+      ['منى سالم', '94445555', 'OM22002'],
+    ]);
+    expect(arResult.validRows).toHaveLength(3);
+    expect(arResult.validRows[0].name).toBe('أحمد سعيد البلوشي');
+    expect(arResult.validRows[0].phone).toBe('91234567');
+    expect(arResult.validRows[0].taxNumber).toBe('OM11001');
+    expect(arResult.errors).toHaveLength(3);
+
+    const enResult = parseCustomersSheetMatrix([
+      ['Customer Name', 'Mobile', 'TRN'],
+      ['Ali Hassan', '95556666', 'OM33003'],
+    ]);
+    expect(enResult.validRows).toHaveLength(1);
+    expect(enResult.validRows[0].name).toBe('Ali Hassan');
+    expect(enResult.validRows[0].taxNumber).toBe('OM33003');
+    expect(enResult.errors).toHaveLength(0);
+
+    const classified = classifyImportRows(arResult.validRows, [
+      {
+        id: 'pty-1',
+        branchId: 'branch-muscat',
+        partyType: 'customer',
+        name: 'أحمد القديم',
+        phone: '+968 91234567',
+        balanceOMR: '10.000',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    expect(classified.existingRows).toHaveLength(1);
+    expect(classified.existingRows[0].normalizedPhone).toBe(arResult.validRows[0].normalizedPhone);
+    expect(classified.newRows).toHaveLength(2);
+  });
+
+  it('converts product sellPriceOMR cleanly between tax-inclusive and tax-exclusive invoice modes without double-taxing', () => {
+    const stdRule = {
+      id: 'tax-std-5',
+      code: 'VAT5',
+      name: 'ضريبة 5%',
+      taxType: 'standard' as const,
+      ratePercent: '5.000',
+      isActive: true,
+      isDefault: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    // Product priced 10.500 tax-inclusive -> same in inclusive mode, 10.000 in exclusive mode
+    expect(resolveProductPriceForTaxMode('10.500', true, stdRule, 'inclusive')).toBe('10.500');
+    const convertedExcl = resolveProductPriceForTaxMode('10.500', true, stdRule, 'exclusive');
+    expect(convertedExcl).toBe('10.000');
+    expect(calculateLineVAT('1', convertedExcl, stdRule, 'exclusive').totalOMR).toBe('10.500');
+
+    // Product priced 10.000 tax-exclusive -> same in exclusive mode, 10.500 in inclusive mode
+    expect(resolveProductPriceForTaxMode('10.000', false, stdRule, 'exclusive')).toBe('10.000');
+    const convertedIncl = resolveProductPriceForTaxMode('10.000', false, stdRule, 'inclusive');
+    expect(convertedIncl).toBe('10.500');
+    expect(calculateLineVAT('1', convertedIncl, stdRule, 'inclusive').netOMR).toBe('10.000');
   });
 });
 

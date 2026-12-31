@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { d, mulOMR, toOMR, toQty } from '../../core/decimal.ts';
 import { getBranchProductStock, getProductStockMatrix } from '../../core/fifoEngine.ts';
+import { calculateLineVAT } from '../../core/vatEngine.ts';
 import {
   buildPaginationRange,
   DEFAULT_PRODUCTS_PAGE_SIZE,
@@ -106,6 +107,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
   const [newBrand, setNewBrand] = useState<string>('TURTLE');
   const [newUnit, setNewUnit] = useState<string>('زوج');
   const [newPrice, setNewPrice] = useState<string>('18.000');
+  const [newPriceIncludesTax, setNewPriceIncludesTax] = useState<boolean>(false);
   const [newMinStock, setNewMinStock] = useState<string>('8.000');
   const [newTaxRuleId, setNewTaxRuleId] = useState<string>(snapshot.taxRules[0]?.id ?? 'tax-std-5');
   const [newColors, setNewColors] = useState<string[]>(['أسود', 'بني']);
@@ -120,6 +122,9 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
 
   // Inline editor for existing product images, colors, sizes & variant barcodes
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const [editPrice, setEditPrice] = useState<string>('0.000');
+  const [editTaxRuleId, setEditTaxRuleId] = useState<string>(snapshot.taxRules[0]?.id ?? 'tax-std-5');
+  const [editPriceIncludesTax, setEditPriceIncludesTax] = useState<boolean>(false);
   const [editColors, setEditColors] = useState<string[]>([]);
   const [editSizes, setEditSizes] = useState<string[]>([]);
   const [editVariantBarcodes, setEditVariantBarcodes] = useState<VariantBarcodeEntry[]>([]);
@@ -356,6 +361,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
         images: newImages,
         taxRuleId: newTaxRuleId,
         sellPriceOMR: toOMR(newPrice || '0'),
+        sellPriceIncludesTax: newPriceIncludesTax,
         minStockAlert: toQty(newMinStock || '0'),
         isActive: true,
         createdAt: new Date().toISOString(),
@@ -382,6 +388,9 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
 
   const startEditingVariants = (prod: Product) => {
     setEditingProdId(prod.id);
+    setEditPrice(prod.sellPriceOMR);
+    setEditTaxRuleId(prod.taxRuleId);
+    setEditPriceIncludesTax(Boolean(prod.sellPriceIncludesTax));
     setEditColors(prod.colors ? [...prod.colors] : []);
     setEditSizes(prod.sizes ? [...prod.sizes] : []);
     setEditVariantBarcodes(prod.variantBarcodes ? prod.variantBarcodes.map((v) => ({ ...v })) : []);
@@ -399,6 +408,9 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
     try {
       await onUpdateProduct({
         ...target,
+        sellPriceOMR: toOMR(editPrice || '0'),
+        taxRuleId: editTaxRuleId,
+        sellPriceIncludesTax: editPriceIncludesTax,
         colors: editColors,
         sizes: editSizes,
         variantBarcodes: previewEditVariantBarcodes,
@@ -710,6 +722,58 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
                 className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-mono-num"
               />
             </div>
+          </div>
+
+          {/* Selling price tax basis selector + live preview */}
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="font-semibold text-slate-800">احتساب الضريبة في سعر البيع:</span>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700">
+                <input
+                  type="radio"
+                  name="newPriceTaxMode"
+                  checked={!newPriceIncludesTax}
+                  onChange={() => setNewPriceIncludesTax(false)}
+                />
+                <span>الضريبة منفصلة (تُضاف فوق السعر)</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700">
+                <input
+                  type="radio"
+                  name="newPriceTaxMode"
+                  checked={newPriceIncludesTax}
+                  onChange={() => setNewPriceIncludesTax(true)}
+                />
+                <span>السعر يشمل الضريبة</span>
+              </label>
+            </div>
+            {(() => {
+              const rule = snapshot.taxRules.find((r) => r.id === newTaxRuleId);
+              if (!rule || !rule.isActive) return null;
+              try {
+                const calc = calculateLineVAT(
+                  '1',
+                  toOMR(newPrice || '0'),
+                  rule,
+                  newPriceIncludesTax ? 'inclusive' : 'exclusive',
+                );
+                return (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono-num text-slate-700">
+                    <span>
+                      قبل الضريبة: <strong>{calc.netOMR}</strong>
+                    </span>
+                    <span>
+                      الضريبة ({rule.ratePercent}%): <strong>{calc.vatOMR}</strong>
+                    </span>
+                    <span className="text-emerald-800">
+                      السعر النهائي للعميل: <strong>{calc.totalOMR}</strong> <OmrSymbol />
+                    </span>
+                  </div>
+                );
+              } catch {
+                return null;
+              }
+            })()}
           </div>
 
           {/* Customizable Colors Picker */}
@@ -1087,6 +1151,48 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
               </button>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-white p-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  سعر البيع (<OmrSymbol />)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={editPrice}
+                  onChange={(e) => setEditPrice(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono-num"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">القاعدة الضريبية</label>
+                <select
+                  value={editTaxRuleId}
+                  onChange={(e) => setEditTaxRuleId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                >
+                  {snapshot.taxRules
+                    .filter((r) => r.isActive)
+                    .map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.code} ({r.ratePercent}%)
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">احتساب الضريبة</label>
+                <select
+                  value={editPriceIncludesTax ? 'inclusive' : 'exclusive'}
+                  onChange={(e) => setEditPriceIncludesTax(e.target.value === 'inclusive')}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                >
+                  <option value="exclusive">الضريبة منفصلة (تُضاف فوق السعر)</option>
+                  <option value="inclusive">السعر يشمل الضريبة</option>
+                </select>
+              </div>
+            </div>
+
             <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-slate-700">صور المنتج ({editImages.length}/8)</span>
@@ -1357,7 +1463,12 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
                         </button>
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono-num text-slate-700">{prod.sellPriceOMR}</td>
+                    <td className="px-4 py-3 font-mono-num text-slate-700">
+                      <div>{prod.sellPriceOMR}</div>
+                      <div className="text-[10px] font-sans text-slate-500">
+                        {prod.sellPriceIncludesTax ? 'شامل الضريبة' : 'الضريبة منفصلة'}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 font-mono-num font-semibold text-emerald-700">{st.totalValueOMR}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">

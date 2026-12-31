@@ -72,6 +72,29 @@ export function calculateLineVAT(
   };
 }
 
+/**
+ * Converts a product's stored selling price into the active invoice's taxMode
+ * so the customer always pays the intended final gross total.
+ */
+export function resolveProductPriceForTaxMode(
+  sellPriceOMR: string,
+  sellPriceIncludesTax: boolean | undefined,
+  taxRule: TaxRule | undefined,
+  targetTaxMode: TaxMode,
+): string {
+  const basePrice = toOMR(sellPriceOMR || '0');
+  const productIsInclusive = Boolean(sellPriceIncludesTax);
+  const targetIsInclusive = targetTaxMode === 'inclusive';
+  if (productIsInclusive === targetIsInclusive) return basePrice;
+  if (!taxRule || !taxRule.isActive || taxRule.taxType !== 'standard') return basePrice;
+  const rateDecimal = d(taxRule.ratePercent).dividedBy(100);
+  if (rateDecimal.lte(0)) return basePrice;
+  if (productIsInclusive && !targetIsInclusive) {
+    return toOMR(d(basePrice).dividedBy(d(1).plus(rateDecimal)));
+  }
+  return toOMR(d(basePrice).times(d(1).plus(rateDecimal)));
+}
+
 export interface OmanVATReturnSummary {
   standardSalesNetOMR: string;
   standardSalesVatOMR: string;

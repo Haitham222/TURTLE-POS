@@ -1,6 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { OmrSymbol } from '../OmrSymbol.tsx';
-import { CreditCard, Gift, Pencil, Phone, Receipt, Search, UserPlus, Users, X } from 'lucide-react';
+import {
+  CreditCard,
+  Download,
+  FileSpreadsheet,
+  Gift,
+  Pencil,
+  Phone,
+  Receipt,
+  Search,
+  Upload,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
 import {
   formatPhoneClean,
   getCustomerInvoices,
@@ -11,6 +24,15 @@ import {
 import { d, sumOMR, toOMR } from '../../core/decimal.ts';
 import { findCustomerGiftCards, isGiftCardRedeemable } from '../../core/giftCardEngine.ts';
 import type { CustomerReward, LoyaltyRewardConfig, Party } from '../../core/types.ts';
+import {
+  classifyImportRows,
+  downloadCustomersTemplateExcel,
+  exportCustomersToExcel,
+  parseCustomersExcelFile,
+  type ImportCustomerPayload,
+  type ImportCustomersResult,
+  type ParseCustomersExcelResult,
+} from '../../lib/customersExcel.ts';
 import type { ERPStateSnapshot } from '../../offline/indexedDbStore.ts';
 
 interface CustomersViewProps {
@@ -23,6 +45,10 @@ interface CustomersViewProps {
     rewardPercent: string;
   }) => Promise<LoyaltyRewardConfig>;
   onSaveCustomer: (customer: { id?: string; name: string; phone: string; taxNumber?: string }) => Promise<Party>;
+  onImportCustomers?: (
+    rows: ImportCustomerPayload[],
+    options: { updateExisting: boolean },
+  ) => Promise<ImportCustomersResult>;
   onViewCustomerInvoices: (phoneOrName: string) => void;
   onViewCustomerGiftCards?: (phoneOrCode: string) => void;
 }
@@ -33,6 +59,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   canManageLoyalty = false,
   onSaveLoyaltyConfig,
   onSaveCustomer,
+  onImportCustomers,
   onViewCustomerInvoices,
   onViewCustomerGiftCards,
 }) => {
@@ -43,7 +70,16 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [excelFeedback, setExcelFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [rewardsModalCustomer, setRewardsModalCustomer] = useState<Party | null>(null);
+
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importFileName, setImportFileName] = useState('');
+  const [importParsed, setImportParsed] = useState<ParseCustomersExcelResult | null>(null);
+  const [importUpdateExisting, setImportUpdateExisting] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [loyaltyEnabled, setLoyaltyEnabled] = useState<boolean>(snapshot.loyaltyConfig?.enabled ?? false);
   const [minPurchaseInput, setMinPurchaseInput] = useState<string>(snapshot.loyaltyConfig?.minPurchaseOMR ?? '50.000');
@@ -198,6 +234,125 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const activeModalRewards = rewardsModalCustomer
     ? (rewardsByCustomer.get(rewardsModalCustomer.id) ?? [])
     : [];
+
+  const activeBranchName =
+    snapshot.branches.find((b) => b.id === activeBranchId)?.name ?? activeBranchId;
+
+  const importClassification = useMemo(() => {
+    if (!importParsed) return { newRows: [], existingRows: [] };
+    return classifyImportRows(importParsed.validRows, branchCustomers);
+  }, [importParsed, branchCustomers]);
+
+  const handleExportExcel = () => {
+    setExcelFeedback(null);
+    const sourceCustomers = searchQuery.trim() ? filteredCustomers : branchCustomers;
+    if (sourceCustomers.length === 0) {
+      setExcelFeedback({ type: 'err', text: 'لا يوجد عملاء لتصديرهم حالياً.' });
+      return;
+    }
+    try {
+      const exportRows = sourceCustomers.map((cust) => {
+        const custInvoices = getCustomerInvoices(cust, branchInvoices, snapshot.parties);
+        const summary = getCustomerSalesSummary(custInvoices);
+        const custRewards = rewardsByCustomer.get(cust.id) ?? [];
+        const availTotalOMR = sumOMR(
+          custRewards.filter((r) => r.status === 'available').map((r) => r.amountOMR),
+        );
+        const custGiftCards = findCustomerGiftCards(snapshot.giftCards ?? [], cust);
+        const activeGiftCardsBalanceOMR = sumOMR(
+          custGiftCards.filter((gc) => isGiftCardRedeemable(gc)).map((gc) => gc.balanceOMR),
+        );
+        return {
+          name: cust.name,
+          phone: cust.phone ?? '',
+          taxNumber: cust.taxNumber ?? '',
+          salesCount: summary.salesCount,
+          totalSalesOMR: summary.totalSalesOMR,
+          availableRewardsOMR: availTotalOMR,
+          activeGiftCardsBalanceOMR,
+          balanceOMR: cust.balanceOMR ?? '0.000',
+        };
+      });
+      exportCustomersToExcel(exportRows, activeBranchName);
+      setExcelFeedback({
+        type: 'ok',
+        text: `تم تصدير ${exportRows.length} عميل إلى ملف Excel بنجاح.`,
+      });
+    } catch (err) {
+      setExcelFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'تعذر تصدير ملف Excel.',
+      });
+    }
+  };
+
+  const handleOpenImportModal = () => {
+    setImportError(null);
+    setImportFileName('');
+    setImportParsed(null);
+    setImportUpdateExisting(false);
+    setImportModalOpen(true);
+  };
+
+  const handleSelectImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportError(null);
+    setImportParsed(null);
+    setImportFileName(file.name);
+    setImportBusy(true);
+    try {
+      const result = await parseCustomersExcelFile(file);
+      setImportParsed(result);
+    } catch (err) {
+      setImportError(
+        err instanceof Error
+          ? `تعذر قراءة الملف: ${err.message}`
+          : 'تعذر قراءة ملف Excel. يرجى التأكد من صيغة الملف (.xlsx أو .xls أو .csv).',
+      );
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (!onImportCustomers || !importParsed || importParsed.validRows.length === 0) return;
+    const rowsToProcess = importUpdateExisting
+      ? importParsed.validRows
+      : importClassification.newRows;
+    if (rowsToProcess.length === 0) {
+      setImportError('لا يوجد عملاء جدد للاستيراد. فعّل خيار تحديث الموجودين إذا رغبت بتعديل بياناتهم.');
+      return;
+    }
+    setImportBusy(true);
+    setImportError(null);
+    try {
+      const res = await onImportCustomers(
+        importParsed.validRows.map((r) => ({
+          name: r.name,
+          phone: r.phone,
+          taxNumber: r.taxNumber,
+        })),
+        { updateExisting: importUpdateExisting },
+      );
+      setImportModalOpen(false);
+      setImportParsed(null);
+      setImportFileName('');
+      const parts: string[] = [];
+      if (res.createdCount > 0) parts.push(`إضافة ${res.createdCount} عميل جديد`);
+      if (res.updatedCount > 0) parts.push(`تحديث ${res.updatedCount} عميل`);
+      if (res.skippedCount > 0) parts.push(`تخطي ${res.skippedCount} عميل موجود`);
+      setExcelFeedback({
+        type: 'ok',
+        text: `اكتمل الاستيراد بنجاح: ${parts.join(' · ')}.`,
+      });
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'تعذر استيراد العملاء.');
+    } finally {
+      setImportBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -414,17 +569,61 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             </h3>
           </div>
 
-          <div className="relative min-w-[260px]">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-2.5" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="بحث باسم العميل أو رقم الهاتف..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 pr-8 pl-3 py-1.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-slate-400"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[230px]">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-2.5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="بحث باسم العميل أو رقم الهاتف..."
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 pr-8 pl-3 py-1.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-slate-400"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+              title="تصدير قائمة العملاء إلى ملف Excel"
+            >
+              <Download className="w-3.5 h-3.5" />
+              تصدير Excel
+            </button>
+
+            {onImportCustomers && (
+              <button
+                type="button"
+                onClick={handleOpenImportModal}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                title="استيراد قائمة العملاء من ملف Excel"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                استيراد Excel
+              </button>
+            )}
           </div>
         </div>
+
+        {excelFeedback && (
+          <div
+            className={`mx-5 mt-3 flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium ${
+              excelFeedback.type === 'ok'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-red-200 bg-red-50 text-red-800'
+            }`}
+          >
+            <span>{excelFeedback.text}</span>
+            <button
+              type="button"
+              onClick={() => setExcelFeedback(null)}
+              className="text-current opacity-60 hover:opacity-100 cursor-pointer"
+              aria-label="إغلاق"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {filteredCustomers.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-500">
@@ -612,6 +811,215 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   </tbody>
                 </table>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Customers from Excel Modal */}
+      {importModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => !importBusy && setImportModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900">استيراد العملاء من ملف Excel</h4>
+                  <p className="text-[11px] text-slate-500">
+                    ارفع ملف Excel (.xlsx أو .xls أو .csv) يحتوي على عمودي «اسم العميل» و«رقم الهاتف» (و«الرقم الضريبي» اختياري)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={importBusy}
+                onClick={() => setImportModalOpen(false)}
+                className="p-1.5 text-slate-500 hover:text-slate-800 cursor-pointer disabled:opacity-40"
+                aria-label="إغلاق"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[72vh] overflow-y-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-4">
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-slate-800">
+                    {importFileName ? `الملف المحدد: ${importFileName}` : 'اختر ملف Excel لرفع قائمة العملاء'}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    يدعم الأعمدة العربية والإنجليزية، ويمنع تكرار رقم الهاتف تلقائياً.
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadCustomersTemplateExcel}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    تحميل النموذج
+                  </button>
+                  <button
+                    type="button"
+                    disabled={importBusy}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    اختيار ملف
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    onChange={handleSelectImportFile}
+                    className="hidden"
+                  />
+                </div>
+              </div>
+
+              {importParsed && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
+                      <div className="font-mono-num text-base font-bold text-emerald-800">
+                        {importClassification.newRows.length}
+                      </div>
+                      <div className="text-[11px] text-emerald-700">عميل جديد</div>
+                    </div>
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+                      <div className="font-mono-num text-base font-bold text-amber-800">
+                        {importClassification.existingRows.length}
+                      </div>
+                      <div className="text-[11px] text-amber-700">موجود مسبقاً</div>
+                    </div>
+                    <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5">
+                      <div className="font-mono-num text-base font-bold text-rose-800">
+                        {importParsed.errors.length}
+                      </div>
+                      <div className="text-[11px] text-rose-700">صفوف بها أخطاء</div>
+                    </div>
+                  </div>
+
+                  {importClassification.existingRows.length > 0 && (
+                    <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-800 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={importUpdateExisting}
+                        onChange={(e) => setImportUpdateExisting(e.target.checked)}
+                        className="rounded border-slate-300"
+                      />
+                      تحديث اسم والرقم الضريبي للعملاء الموجودين مسبقاً (دون تعديل الأرصدة)
+                    </label>
+                  )}
+
+                  {importParsed.validRows.length > 0 && (
+                    <div className="border border-slate-200 rounded-lg overflow-hidden">
+                      <div className="bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-600 border-b border-slate-200">
+                        معاينة الصفوف الصالحة ({Math.min(importParsed.validRows.length, 50)} من {importParsed.validRows.length})
+                      </div>
+                      <div className="max-h-48 overflow-y-auto">
+                        <table className="w-full text-right text-xs">
+                          <thead className="bg-slate-50/70 text-slate-600 border-b border-slate-100">
+                            <tr>
+                              <th className="px-3 py-1.5 font-medium">الصف</th>
+                              <th className="px-3 py-1.5 font-medium">اسم العميل</th>
+                              <th className="px-3 py-1.5 font-medium">رقم الهاتف</th>
+                              <th className="px-3 py-1.5 font-medium">الرقم الضريبي</th>
+                              <th className="px-3 py-1.5 font-medium">الحالة</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {importParsed.validRows.slice(0, 50).map((row) => {
+                              const isExisting = importClassification.existingRows.some(
+                                (er) => er.normalizedPhone === row.normalizedPhone,
+                              );
+                              return (
+                                <tr key={`${row.rowNumber}-${row.normalizedPhone}`}>
+                                  <td className="px-3 py-1.5 font-mono-num text-slate-500">{row.rowNumber}</td>
+                                  <td className="px-3 py-1.5 font-medium text-slate-900">{row.name}</td>
+                                  <td className="px-3 py-1.5 font-mono-num text-slate-700" dir="ltr">
+                                    {row.phone}
+                                  </td>
+                                  <td className="px-3 py-1.5 font-mono-num text-slate-500">
+                                    {row.taxNumber || '—'}
+                                  </td>
+                                  <td className="px-3 py-1.5">
+                                    {isExisting ? (
+                                      <span className="text-amber-700 font-medium">
+                                        {importUpdateExisting ? 'سيُحدّث' : 'سيُتخطى'}
+                                      </span>
+                                    ) : (
+                                      <span className="text-emerald-700 font-medium">جديد</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {importParsed.errors.length > 0 && (
+                    <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-3 space-y-1">
+                      <div className="text-xs font-semibold text-rose-800">
+                        ملاحظات وأخطاء في الملف ({importParsed.errors.length}):
+                      </div>
+                      <ul className="list-disc pr-5 text-[11px] text-rose-700 space-y-0.5 max-h-28 overflow-y-auto">
+                        {importParsed.errors.slice(0, 30).map((err, i) => (
+                          <li key={`${err.rowNumber}-${i}`}>
+                            صف {err.rowNumber}: {err.message}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {importError && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-800">
+                  {importError}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-slate-200 bg-slate-50">
+              <button
+                type="button"
+                disabled={importBusy}
+                onClick={() => setImportModalOpen(false)}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                disabled={
+                  importBusy ||
+                  !importParsed ||
+                  (importUpdateExisting
+                    ? importParsed.validRows.length === 0
+                    : importClassification.newRows.length === 0)
+                }
+                onClick={handleConfirmImport}
+                className="rounded-lg bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+              >
+                {importBusy
+                  ? 'جاري الاستيراد...'
+                  : importParsed
+                    ? `استيراد (${importUpdateExisting ? importParsed.validRows.length : importClassification.newRows.length})`
+                    : 'استيراد'}
+              </button>
             </div>
           </div>
         </div>

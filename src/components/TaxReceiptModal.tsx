@@ -295,11 +295,11 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
 
           <div className="border-t border-dashed border-black pt-3 space-y-1.5 text-black">
             <div className="flex justify-between text-black">
-              <span>الصافي قبل الضريبة</span>
+              <span>سعر المنتج</span>
               <span className="font-mono-num">{fmtAmt(invoice.subtotalOMR)} <CurrencySymbol code={displayCur.currencyCode} /></span>
             </div>
             <div className="flex justify-between text-black">
-              <span>{baseBranchCur.vatLabelAr}</span>
+              <span>قيمة الضريبة</span>
               <span className="font-mono-num">{fmtAmt(invoice.vatAmountOMR)} <CurrencySymbol code={displayCur.currencyCode} /></span>
             </div>
             {invoice.rewardDiscountOMR && d(invoice.rewardDiscountOMR).gt(0) && (
@@ -317,7 +317,7 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
               </div>
             )}
             <div className="flex justify-between text-sm font-bold text-black pt-1 border-t border-black">
-              <span>الإجمالي المستحق</span>
+              <span>الإجمالي</span>
               <span className="font-mono-num">{fmtAmt(invoice.totalOMR)} <CurrencySymbol code={displayCur.currencyCode} /></span>
             </div>
             {!displayCur.isBaseOMR && (

@@ -47,7 +47,7 @@ import {
   filterInvoicesForReturn,
   findExactReturnInvoiceMatch,
 } from '../../core/returnSelection.ts';
-import { calculateLineVAT } from '../../core/vatEngine.ts';
+import { calculateLineVAT, resolveProductPriceForTaxMode } from '../../core/vatEngine.ts';
 import type {
   CompanyProfile,
   DocType,
@@ -591,9 +591,28 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
   const addProductToCart = (productId: string, preferredColor?: string, preferredSize?: string) => {
     const prod = snapshot.products.find((p) => p.id === productId);
     if (!prod) return;
+    const prodTaxRule = snapshot.taxRules.find((r) => r.id === prod.taxRuleId);
+    const shouldAlignTaxMode = docType === 'sale' && lines.length === 0 && !editingInvoice;
+    const effectiveTaxMode: TaxMode = shouldAlignTaxMode
+      ? prod.sellPriceIncludesTax
+        ? 'inclusive'
+        : 'exclusive'
+      : taxMode;
+    if (shouldAlignTaxMode && effectiveTaxMode !== taxMode) {
+      setTaxMode(effectiveTaxMode);
+    }
+    const basePriceOMR =
+      docType === 'sale'
+        ? resolveProductPriceForTaxMode(
+            prod.sellPriceOMR,
+            prod.sellPriceIncludesTax,
+            prodTaxRule,
+            effectiveTaxMode,
+          )
+        : prod.sellPriceOMR;
     const priceInSelectedCur = activeCurrency.isBase
-      ? prod.sellPriceOMR
-      : convertOMRToForeign(prod.sellPriceOMR, activeCurrency.rateToOMR, activeCurrency.decimals);
+      ? basePriceOMR
+      : convertOMRToForeign(basePriceOMR, activeCurrency.rateToOMR, activeCurrency.decimals);
 
     let targetColor = preferredColor ?? prod.colors?.[0];
     let targetSize = preferredSize ?? prod.sizes?.[0];
@@ -700,6 +719,25 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
           snapshot.products[0]
         : snapshot.products[0];
     if (!prod) return;
+    const prodTaxRule = snapshot.taxRules.find((r) => r.id === prod.taxRuleId);
+    const shouldAlignTaxMode = docType === 'sale' && lines.length === 0 && !editingInvoice;
+    const effectiveTaxMode: TaxMode = shouldAlignTaxMode
+      ? prod.sellPriceIncludesTax
+        ? 'inclusive'
+        : 'exclusive'
+      : taxMode;
+    if (shouldAlignTaxMode && effectiveTaxMode !== taxMode) {
+      setTaxMode(effectiveTaxMode);
+    }
+    const basePriceOMR =
+      docType === 'sale'
+        ? resolveProductPriceForTaxMode(
+            prod.sellPriceOMR,
+            prod.sellPriceIncludesTax,
+            prodTaxRule,
+            effectiveTaxMode,
+          )
+        : prod.sellPriceOMR;
     setLines((prev) => [
       ...prev,
       {
@@ -707,7 +745,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
         color: prod.colors?.[0],
         size: prod.sizes?.[0],
         quantity: '1.000',
-        unitPriceForeignOrOMR: prod.sellPriceOMR,
+        unitPriceForeignOrOMR: basePriceOMR,
         taxRuleId: prod.taxRuleId,
       },
     ]);
@@ -716,9 +754,19 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
   const handleProductChange = (idx: number, productId: string) => {
     const prod = snapshot.products.find((p) => p.id === productId);
     if (!prod) return;
+    const prodTaxRule = snapshot.taxRules.find((r) => r.id === prod.taxRuleId);
+    const basePriceOMR =
+      docType === 'sale'
+        ? resolveProductPriceForTaxMode(
+            prod.sellPriceOMR,
+            prod.sellPriceIncludesTax,
+            prodTaxRule,
+            taxMode,
+          )
+        : prod.sellPriceOMR;
     const priceInSelectedCur = activeCurrency.isBase
-      ? prod.sellPriceOMR
-      : convertOMRToForeign(prod.sellPriceOMR, activeCurrency.rateToOMR, activeCurrency.decimals);
+      ? basePriceOMR
+      : convertOMRToForeign(basePriceOMR, activeCurrency.rateToOMR, activeCurrency.decimals);
     setLines((prev) =>
       prev.map((l, i) =>
         i === idx
@@ -1516,7 +1564,12 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                   </div>
                 )}
                 <div className="flex items-center justify-between pt-0.5">
-                  <span className="text-xs font-bold font-mono-num text-emerald-700">{prod.sellPriceOMR} <OmrSymbol /></span>
+                  <span className="text-xs font-bold font-mono-num text-emerald-700">
+                    {prod.sellPriceOMR} <OmrSymbol />
+                    <span className="ms-1 text-[9px] font-sans font-normal text-slate-500">
+                      ({prod.sellPriceIncludesTax ? 'شامل الضريبة' : 'غير شامل'})
+                    </span>
+                  </span>
                   {blockedSale ? (
                     <span className="text-[11px] text-red-700 font-semibold">غير متوفر</span>
                   ) : docType === 'sale' && isOutOfStock && canSellOutOfStock ? (
