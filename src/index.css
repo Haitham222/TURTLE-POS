@@ -95,6 +95,12 @@
     max-width: 100% !important;
     margin: 0 auto !important;
     padding: 4px !important;
+    color: #000000 !important;
+  }
+
+  body.printing-portal.printing-receipt-mode > #turtle-print-portal * {
+    color: #000000 !important;
+    border-color: #000000 !important;
   }
 
   /* Fallback when printing directly without portal */
@@ -105,10 +111,16 @@
     margin: 0 auto !important;
     padding: 8px !important;
     background: #ffffff !important;
+    color: #000000 !important;
     border: none !important;
     box-shadow: none !important;
     overflow: visible !important;
     max-height: none !important;
     height: auto !important;
+  }
+
+  body:not(.printing-portal) #thermal-receipt-printable * {
+    color: #000000 !important;
+    border-color: #000000 !important;
   }
 }

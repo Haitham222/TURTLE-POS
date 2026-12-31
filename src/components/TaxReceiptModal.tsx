@@ -214,9 +214,9 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
         <div
           id="thermal-receipt-printable"
           ref={receiptRef}
-          className="p-5 max-h-[70vh] overflow-y-auto space-y-4 text-xs bg-white"
+          className="p-5 max-h-[70vh] overflow-y-auto space-y-4 text-xs text-black bg-white"
         >
-          <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
+          <div className="text-center border-b border-dashed border-black pb-3 space-y-1 text-xs text-black">
             {hasValidLogo && (
               <img
                 src={effectiveLogoUrl}
@@ -224,32 +224,31 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
                 className="mx-auto max-h-20 max-w-[160px] object-contain mb-1.5"
               />
             )}
-            <div className="text-base font-bold text-slate-900">
+            <div className="text-xs font-bold text-black">
               {companyDisplayName} — {branch.name}
             </div>
-            {companyProfile?.headerNote && <div className="text-[11px] text-slate-600">{companyProfile.headerNote}</div>}
-            <div className="text-slate-500">
+            {companyProfile?.headerNote && <div className="text-xs text-black">{companyProfile.headerNote}</div>}
+            <div className="text-xs text-black">
               {branch.location}
             </div>
-            <div className="text-[10px] text-slate-500">{baseBranchCur.taxAuthorityAr}</div>
             {companyProfile?.phone && (
-              <div className="font-mono-num text-slate-600">هاتف: {companyProfile.phone}</div>
+              <div className="text-xs font-mono-num text-black">هاتف: {companyProfile.phone}</div>
             )}
-            <div className="font-mono-num text-slate-700">الرقم الضريبي (VAT): {effectiveVat}</div>
+            <div className="text-xs font-mono-num text-black">الرقم الضريبي (VAT): {effectiveVat}</div>
             {!displayCur.isBaseOMR && (
-              <div className="text-[10px] text-sky-700 font-mono-num">
+              <div className="text-xs text-black font-mono-num">
                 العملة: {displayCur.currencyCode} · 1 {displayCur.currencyCode} = {displayCur.rateToOMR} <OmrSymbol />
               </div>
             )}
             {invoice.customTitle && (
-              <div className="text-xs font-bold text-slate-800 pt-1">{invoice.customTitle}</div>
+              <div className="text-xs font-bold text-black pt-1">{invoice.customTitle}</div>
             )}
-            <div className="font-mono-num font-semibold text-slate-900 pt-1">
+            <div className="text-xs font-mono-num font-semibold text-black pt-1">
               {invoice.invoiceNumber} · {invoice.createdAt.slice(0, 16).replace('T', ' ')}
               {(invoice.editCount ?? 0) > 0 && ' · (معدّلة)'}
             </div>
             {invoice.partyName && (
-              <div className="text-slate-800 font-medium">
+              <div className="text-xs text-black font-medium">
                 {invoice.docType === 'purchase' || invoice.docType === 'purchase_return' ? 'المورد: ' : 'العميل: '}
                 {invoice.partyName}
               </div>
@@ -257,83 +256,83 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
             {(() => {
               const customerPhone = resolveInvoiceCustomerPhone(invoice, parties);
               return customerPhone ? (
-                <div className="text-slate-700 font-mono-num">
+                <div className="text-xs text-black font-mono-num">
                   هاتف العميل: <span dir="ltr">{customerPhone}</span>
                 </div>
               ) : null;
             })()}
           </div>
 
-          <table className="w-full text-right">
-            <thead className="border-b border-slate-200 text-slate-500">
+          <table className="w-full text-right text-black">
+            <thead className="border-b border-black text-black">
               <tr>
-                <th className="py-1.5 font-medium">الصنف</th>
-                <th className="py-1.5 font-medium">الكمية</th>
-                <th className="py-1.5 font-medium">الضريبة</th>
-                <th className="py-1.5 font-medium">الإجمالي</th>
+                <th className="py-1.5 font-semibold">الصنف</th>
+                <th className="py-1.5 font-semibold">الكمية</th>
+                <th className="py-1.5 font-semibold">الضريبة</th>
+                <th className="py-1.5 font-semibold">الإجمالي</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-black/40">
               {invoice.lines.map((line) => (
                 <tr key={line.id}>
-                  <td className="py-1.5 text-slate-900">
+                  <td className="py-1.5 text-black">
                     <div>{line.productName}</div>
                     {(line.color || line.size) && (
-                      <div className="text-[10px] text-slate-500">
+                      <div className="text-[10px] text-black">
                         {[line.color ? `اللون: ${line.color}` : '', line.size ? `المقاس: ${line.size}` : '']
                           .filter(Boolean)
                           .join(' · ')}
                       </div>
                     )}
                   </td>
-                  <td className="py-1.5 font-mono-num text-slate-700">{line.quantity}</td>
-                  <td className="py-1.5 font-mono-num text-slate-600">{fmtAmt(line.vatOMR)}</td>
-                  <td className="py-1.5 font-mono-num font-semibold text-slate-900">{fmtAmt(line.totalOMR)}</td>
+                  <td className="py-1.5 font-mono-num text-black">{line.quantity}</td>
+                  <td className="py-1.5 font-mono-num text-black">{fmtAmt(line.vatOMR)}</td>
+                  <td className="py-1.5 font-mono-num font-semibold text-black">{fmtAmt(line.totalOMR)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
 
-          <div className="border-t border-dashed border-slate-300 pt-3 space-y-1.5">
-            <div className="flex justify-between text-slate-600">
+          <div className="border-t border-dashed border-black pt-3 space-y-1.5 text-black">
+            <div className="flex justify-between text-black">
               <span>الصافي قبل الضريبة</span>
               <span className="font-mono-num">{fmtAmt(invoice.subtotalOMR)} <CurrencySymbol code={displayCur.currencyCode} /></span>
             </div>
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between text-black">
               <span>{baseBranchCur.vatLabelAr}</span>
               <span className="font-mono-num">{fmtAmt(invoice.vatAmountOMR)} <CurrencySymbol code={displayCur.currencyCode} /></span>
             </div>
             {invoice.rewardDiscountOMR && d(invoice.rewardDiscountOMR).gt(0) && (
-              <div className="flex justify-between text-emerald-700 font-semibold">
+              <div className="flex justify-between text-black font-semibold">
                 <span>خصم مكافأة ولاء (لمرة واحدة)</span>
                 <span className="font-mono-num">-{fmtAmt(invoice.rewardDiscountOMR)} <CurrencySymbol code={displayCur.currencyCode} /></span>
               </div>
             )}
             {invoice.giftCardDiscountOMR && d(invoice.giftCardDiscountOMR).gt(0) && (
-              <div className="flex justify-between text-amber-800 font-semibold">
+              <div className="flex justify-between text-black font-semibold">
                 <span>
                   خصم بطاقة إهداء {invoice.appliedGiftCardCode ? `(${invoice.appliedGiftCardCode})` : ''}
                 </span>
                 <span className="font-mono-num">-{fmtAmt(invoice.giftCardDiscountOMR)} <CurrencySymbol code={displayCur.currencyCode} /></span>
               </div>
             )}
-            <div className="flex justify-between text-sm font-bold text-slate-900 pt-1 border-t border-slate-200">
+            <div className="flex justify-between text-sm font-bold text-black pt-1 border-t border-black">
               <span>الإجمالي المستحق</span>
               <span className="font-mono-num">{fmtAmt(invoice.totalOMR)} <CurrencySymbol code={displayCur.currencyCode} /></span>
             </div>
             {!displayCur.isBaseOMR && (
-              <div className="flex justify-between text-[10px] text-slate-500">
+              <div className="flex justify-between text-[10px] text-black">
                 <span>المعادل بالعملة الأساسية (ريال عُماني)</span>
                 <span className="font-mono-num">≈ {invoice.totalOMR} <OmrSymbol /></span>
               </div>
             )}
             {invoice.earnedRewardOMR && d(invoice.earnedRewardOMR).gt(0) && (
-              <div className="mt-1.5 rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 text-center">
+              <div className="mt-1.5 rounded border border-black bg-white px-2.5 py-1.5 text-[11px] font-semibold text-black text-center">
                 مبروك! حصل العميل على مكافأة بقيمة <span className="font-mono-num">{fmtAmt(invoice.earnedRewardOMR)} <CurrencySymbol code={displayCur.currencyCode} /></span> تُخصم لمرة واحدة في فاتورة قادمة.
               </div>
             )}
             {invoice.paymentMethod === 'split' && invoice.paymentBreakdown && (
-              <div className="text-[11px] text-slate-600 pt-1">
+              <div className="text-[11px] text-black pt-1">
                 دفع متعدد: نقدي {fmtAmt(invoice.paymentBreakdown.cashOMR)} · بطاقة {fmtAmt(invoice.paymentBreakdown.bankOMR)} · آجل{' '}
                 {fmtAmt(invoice.paymentBreakdown.creditOMR)} <CurrencySymbol code={displayCur.currencyCode} />
               </div>
@@ -341,14 +340,14 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
           </div>
 
           {invoice.notes && (
-            <div className="border-t border-dashed border-slate-300 pt-2.5 text-[11px] text-slate-700">
+            <div className="border-t border-dashed border-black pt-2.5 text-[11px] text-black">
               <span className="font-semibold">ملاحظات: </span>
               {invoice.notes}
             </div>
           )}
 
-          <div className="border-t border-dashed border-slate-300 pt-3 flex flex-col items-center gap-2">
-            <div className="bg-white p-1 border border-slate-200 rounded-md">
+          <div className="border-t border-dashed border-black pt-3 flex flex-col items-center gap-2 text-black">
+            <div className="bg-white p-1 border border-black rounded-md">
               <svg
                 viewBox={`0 0 ${qrData.svg.viewBoxSize} ${qrData.svg.viewBoxSize}`}
                 className="w-36 h-36 bg-white block"
@@ -361,19 +360,19 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
                 }
               >
                 <rect width={qrData.svg.viewBoxSize} height={qrData.svg.viewBoxSize} fill="#ffffff" />
-                <path d={qrData.svg.pathD} fill="#0f172a" />
+                <path d={qrData.svg.pathD} fill="#000000" />
               </svg>
             </div>
-            <div className="text-[11px] font-semibold text-slate-800 text-center">
+            <div className="text-[11px] font-semibold text-black text-center">
               {qrMode === 'vat_tlv'
                 ? 'QR ضريبي (TLV) متضمن رقم الفاتورة'
                 : 'امسح الرمز لاستدعاء الفاتورة'}
             </div>
-            <div className="text-[10px] text-slate-500 font-mono-num text-center">
+            <div className="text-[10px] text-black font-mono-num text-center">
               {invoice.invoiceNumber}
             </div>
             {companyProfile?.footerNote && (
-              <div className="text-[11px] text-slate-600 text-center pt-1 leading-relaxed">
+              <div className="text-[11px] text-black text-center pt-1 leading-relaxed">
                 {companyProfile.footerNote}
               </div>
             )}
