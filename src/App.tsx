@@ -149,6 +149,7 @@ import { filterCloudSyncImages, isSafeImageSrc } from './lib/imageUtils.ts';
 import { parseInvoiceQrScan } from './lib/invoiceQr.ts';
 import { closePrintPreview } from './lib/pdfEngine.ts';
 import { createStorageAdapter, type ERPStateSnapshot } from './offline/indexedDbStore.ts';
+import { startLiveCloudSync } from './offline/liveSync.ts';
 import { buildInitialSeedSnapshot } from './offline/seedData.ts';
 import {
   FirestoreRemoteCommitProvider,
@@ -448,6 +449,14 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<ERPStateSnapshot | null>(null);
   const snapshotRef = useRef<ERPStateSnapshot | null>(null);
   const [queue, setQueue] = useState<SyncQueueItem[]>([]);
+  const queueRef = useRef<SyncQueueItem[]>([]);
+  const liveSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liveQuotaPausedRef = useRef(false);
+  const [hydratedSession, setHydratedSession] = useState<{
+    uid: string;
+    isPrimaryAdmin: boolean;
+    branchIdsKey: string;
+  } | null>(null);
   const [activeSection, setActiveSection] = useState<ActiveSection>('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -510,6 +519,10 @@ export default function App() {
   useEffect(() => {
     snapshotRef.current = snapshot;
   }, [snapshot]);
+
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
 
   const resetSessionState = useCallback(() => {
     loggedInOperatorIdRef.current = null;
@@ -1140,6 +1153,13 @@ export default function App() {
           return nextSnap;
         });
         cloudHydratedUidRef.current = user.uid;
+        if (!cancelled) {
+          setHydratedSession({
+            uid: user.uid,
+            isPrimaryAdmin,
+            branchIdsKey: [...queryBranchIds].sort().join(','),
+          });
+        }
       } catch (hydrationErr) {
         console.warn('Cloud hydration failed:', hydrationErr);
         if (resolvedRole === 'central_admin') {
@@ -1326,6 +1346,8 @@ export default function App() {
         }
       } else {
         cloudHydratedUidRef.current = null;
+        liveQuotaPausedRef.current = false;
+        setHydratedSession(null);
         syncEngineRef.current.setRemoteProvider(null);
         setAccountDisabledError(null);
         if (!loggedInOperatorIdRef.current) {
@@ -1360,6 +1382,148 @@ export default function App() {
       }
     }
   }, [browserOnline, simulatedOffline, authUser]);
+
+  const authUserUid = authUser?.uid ?? null;
+  const hydratedUid = hydratedSession?.uid ?? null;
+  const hydratedIsPrimaryAdmin = hydratedSession?.isPrimaryAdmin ?? false;
+  const hydratedBranchIdsKey = hydratedSession?.branchIdsKey ?? '';
+  const canViewGiftCardsLive =
+    hydratedIsPrimaryAdmin ||
+    activeRole === 'central_admin' ||
+    activePermissions.includes('gift_cards_view') ||
+    activePermissions.includes('gift_cards_redeem') ||
+    activePermissions.includes('gift_cards_manage') ||
+    activePermissions.includes('gift_cards_reports');
+
+  // Live real-time Firestore sync across devices for all users & permissions (skips initial snapshot burst)
+  useEffect(() => {
+    if (
+      !authReady ||
+      !authProfileReady ||
+      !authUserUid ||
+      !isOnline ||
+      hydratedUid !== authUserUid ||
+      liveQuotaPausedRef.current
+    ) {
+      return;
+    }
+
+    const branchIds = hydratedBranchIdsKey
+      ? hydratedBranchIdsKey.split(',').filter(Boolean)
+      : [];
+
+    const scheduleLivePersist = (nextSnap: ERPStateSnapshot) => {
+      if (liveSaveTimerRef.current) {
+        clearTimeout(liveSaveTimerRef.current);
+      }
+      liveSaveTimerRef.current = setTimeout(() => {
+        liveSaveTimerRef.current = null;
+        void storageRef.current.saveSnapshot(nextSnap);
+      }, 800);
+    };
+
+    const unsub = startLiveCloudSync({
+      isPrimaryAdmin: hydratedIsPrimaryAdmin,
+      authUserUid,
+      branchIds,
+      canViewGiftCards: canViewGiftCardsLive,
+      getPendingKeys: () => {
+        const keys = new Set<string>();
+        for (const item of queueRef.current) {
+          if (item.status !== 'confirmed') {
+            if (item.idempotencyKey) keys.add(item.idempotencyKey);
+          }
+        }
+        return keys;
+      },
+      getPendingInvoiceIds: () => {
+        const ids = new Set<string>();
+        for (const item of queueRef.current) {
+          if (item.status === 'confirmed') continue;
+          if (item.opType === 'edit_invoice' || item.opType === 'delete_invoice') {
+            const payload = item.payload as { invoiceId?: string } | null | undefined;
+            if (payload?.invoiceId) ids.add(payload.invoiceId);
+          }
+        }
+        return ids;
+      },
+      onUpdateSnapshot: (updater) => {
+        setSnapshot((prev) => {
+          if (!prev) return prev;
+          const nextSnap = updater(prev);
+          if (!nextSnap) return prev;
+          snapshotRef.current = nextSnap;
+          scheduleLivePersist(nextSnap);
+          return nextSnap;
+        });
+      },
+      onUserProfileUpdated: (profile) => {
+        if (!hydratedIsPrimaryAdmin && profile.active === false) {
+          resetSessionState();
+          setAccountDisabledError(
+            'هذا الحساب موقوف حالياً من قبل مدير النظام. يرجى مراجعة الإدارة أو تسجيل الدخول بحساب آخر.',
+          );
+          setSessionLocked(true);
+          void logOut();
+          return;
+        }
+        const nextRole = profile.role ?? 'cashier';
+        const nextPerms =
+          profile.permissions ??
+          DEFAULT_ROLE_PERMISSIONS[nextRole] ??
+          DEFAULT_ROLE_PERMISSIONS.cashier;
+        const nextAllowed = Array.from(
+          new Set(
+            [
+              ...(Array.isArray(profile.allowedBranchIds) ? profile.allowedBranchIds : []),
+              profile.branchId,
+            ].filter(Boolean),
+          ),
+        );
+        const nextBranchIdsKey = [...nextAllowed].sort().join(',');
+
+        setActiveRole(nextRole);
+        setActivePermissions(nextPerms);
+        setActiveBranchId((prevBranch) =>
+          nextAllowed.length > 0 && !nextAllowed.includes(prevBranch)
+            ? profile.branchId || nextAllowed[0]
+            : prevBranch,
+        );
+        if (nextRole !== 'central_admin') {
+          setConsolidatedView(false);
+        }
+        setHydratedSession((prev) =>
+          prev && prev.uid === authUserUid && prev.branchIdsKey !== nextBranchIdsKey
+            ? { ...prev, branchIdsKey: nextBranchIdsKey }
+            : prev,
+        );
+      },
+      onQuotaExceeded: (msg) => {
+        liveQuotaPausedRef.current = true;
+        setBannerMessage(
+          `تم إيقاف المزامنة الحية مؤقتاً بسبب تجاوز حصة قاعدة البيانات (${msg || 'Quota exceeded'}). سيتم إعادة التفعيل عند الترقية أو في اليوم التالي.`,
+        );
+      },
+    });
+
+    return () => {
+      unsub();
+      if (liveSaveTimerRef.current) {
+        clearTimeout(liveSaveTimerRef.current);
+        liveSaveTimerRef.current = null;
+      }
+    };
+  }, [
+    authReady,
+    authProfileReady,
+    authUserUid,
+    isOnline,
+    hydratedUid,
+    hydratedIsPrimaryAdmin,
+    hydratedBranchIdsKey,
+    canViewGiftCardsLive,
+    resetSessionState,
+  ]);
 
   const handleFlushSync = useCallback(async (options?: { silent?: boolean }) => {
     const currentSnapshot = snapshotRef.current ?? snapshot;
