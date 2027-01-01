@@ -552,7 +552,7 @@ service cloud.firestore {
 
     function isValidRegisterShift(data, shiftId) {
       return data.keys().hasAll(['id', 'branchId', 'registerName', 'cashierId', 'cashierName', 'openedAt', 'openingCashOMR', 'expectedCashOMR', 'totalSalesOMR', 'totalReturnsOMR', 'salesCount', 'status']) &&
-        data.keys().hasOnly(['id', 'branchId', 'registerName', 'cashierId', 'cashierName', 'openedAt', 'closedAt', 'openingCashOMR', 'expectedCashOMR', 'countedCashOMR', 'varianceOMR', 'totalSalesOMR', 'totalReturnsOMR', 'salesCount', 'status']) &&
+        data.keys().hasOnly(['id', 'branchId', 'registerName', 'cashierId', 'cashierName', 'openedAt', 'closedAt', 'openingCashOMR', 'expectedCashOMR', 'countedCashOMR', 'varianceOMR', 'totalSalesOMR', 'totalReturnsOMR', 'totalWithdrawnOMR', 'cashWithdrawals', 'salesCount', 'status']) &&
         data.id == shiftId &&
         isValidId(data.branchId) &&
         data.registerName is string && data.registerName.size() >= 1 && data.registerName.size() <= 120 &&
@@ -566,6 +566,8 @@ service cloud.firestore {
         (!('varianceOMR' in data) || isSignedOMRString(data.varianceOMR)) &&
         isOMRString(data.totalSalesOMR) &&
         isOMRString(data.totalReturnsOMR) &&
+        (!('totalWithdrawnOMR' in data) || isOMRString(data.totalWithdrawnOMR)) &&
+        (!('cashWithdrawals' in data) || (data.cashWithdrawals is list && data.cashWithdrawals.size() <= 100)) &&
         data.salesCount is int && data.salesCount >= 0 && data.salesCount <= 1000000 &&
         data.status in ['open', 'closed'];
     }
@@ -994,6 +996,8 @@ service cloud.firestore {
           'expectedCashOMR',
           'totalSalesOMR',
           'totalReturnsOMR',
+          'totalWithdrawnOMR',
+          'cashWithdrawals',
           'salesCount',
           'closedAt',
           'countedCashOMR',

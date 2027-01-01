@@ -501,6 +501,8 @@
         "varianceOMR": { "type": "string", "pattern": "^-?[0-9]+\\.[0-9]{3}$" },
         "totalSalesOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
         "totalReturnsOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "totalWithdrawnOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
+        "cashWithdrawals": { "type": "array", "maxItems": 100 },
         "salesCount": { "type": "integer" },
         "status": { "type": "string", "enum": ["open", "closed"] }
       },

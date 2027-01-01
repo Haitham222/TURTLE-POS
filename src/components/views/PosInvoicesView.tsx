@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { OmrSymbol, OmrText } from '../OmrSymbol.tsx';
 import {
   Award,
+  Banknote,
   Barcode,
   Building2,
   Check,
@@ -9,6 +10,7 @@ import {
   ChevronUp,
   Clock,
   CreditCard,
+  FileBarChart2,
   Gift,
   Image as ImageIcon,
   PauseCircle,
@@ -49,6 +51,7 @@ import {
 } from '../../core/returnSelection.ts';
 import { calculateLineVAT, resolveProductPriceForTaxMode } from '../../core/vatEngine.ts';
 import type {
+  Branch,
   CompanyProfile,
   DocType,
   Invoice,
@@ -73,6 +76,7 @@ import {
   matchesGiftCardQuery,
 } from '../../core/giftCardEngine.ts';
 import { TaxReceiptModal } from '../TaxReceiptModal.tsx';
+import { PosShiftsReportModal } from './PosShiftsReportModal.tsx';
 
 interface PosInvoicesViewProps {
   snapshot: ERPStateSnapshot;
@@ -94,6 +98,8 @@ interface PosInvoicesViewProps {
   onUpdateCompanyProfile: (profile: CompanyProfile) => Promise<void>;
   onOpenShift: (registerName: string, openingCashOMR: string) => Promise<RegisterShift>;
   onCloseShift: (payload: CloseShiftInput) => Promise<void>;
+  onShiftCashWithdrawal?: (shiftId: string, amountOMR: string, reason: string) => Promise<void>;
+  accessibleBranches?: Branch[];
 }
 
 interface DraftLine {
@@ -133,6 +139,8 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
   onUpdateCompanyProfile,
   onOpenShift,
   onCloseShift,
+  onShiftCashWithdrawal,
+  accessibleBranches,
 }) => {
   const editorRef = useRef<HTMLFormElement | null>(null);
   const resolvedEmployeeId = currentEmployeeId ?? userId;
@@ -193,6 +201,11 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
   const [openingCashInput, setOpeningCashInput] = useState<string>('100.000');
   const [showCloseShiftForm, setShowCloseShiftForm] = useState<boolean>(false);
   const [countedCashInput, setCountedCashInput] = useState<string>('');
+  const [showShiftReportModal, setShowShiftReportModal] = useState<boolean>(false);
+  const [showWithdrawForm, setShowWithdrawForm] = useState<boolean>(false);
+  const [withdrawAmountInput, setWithdrawAmountInput] = useState<string>('');
+  const [withdrawReasonInput, setWithdrawReasonInput] = useState<string>('');
+  const [withdrawingCash, setWithdrawingCash] = useState<boolean>(false);
 
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -945,6 +958,31 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
     }
   };
 
+  const handleWithdrawSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!openShift || !onShiftCashWithdrawal) return;
+    if (!withdrawAmountInput.trim()) {
+      setFeedback({ type: 'err', text: 'يرجى إدخال مبلغ السحب النقدي.' });
+      return;
+    }
+    if (!withdrawReasonInput.trim()) {
+      setFeedback({ type: 'err', text: 'يرجى كتابة سبب السحب النقدي.' });
+      return;
+    }
+    setWithdrawingCash(true);
+    try {
+      await onShiftCashWithdrawal(openShift.id, withdrawAmountInput, withdrawReasonInput);
+      setWithdrawAmountInput('');
+      setWithdrawReasonInput('');
+      setShowWithdrawForm(false);
+      setFeedback({ type: 'ok', text: 'تم تسجيل عملية السحب النقدي من صندوق الكاش بنجاح.' });
+    } catch (err) {
+      setFeedback({ type: 'err', text: err instanceof Error ? err.message : 'تعذر تسجيل السحب النقدي' });
+    } finally {
+      setWithdrawingCash(false);
+    }
+  };
+
   const startEditingInvoice = (inv: Invoice) => {
     const invCur = snapshot.currencies.find((c) => c.code === inv.currencyCode) ?? snapshot.currencies[0];
     setEditingInvoice(inv);
@@ -1055,9 +1093,9 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
       const bd: SplitPaymentBreakdown = {
         cashOMR: toOMR(splitCash || '0'),
         bankOMR: toOMR(splitBank || '0'),
-        creditOMR: toOMR(splitCredit || '0'),
+        creditOMR: '0.000',
       };
-      if (addOMR(addOMR(bd.cashOMR, bd.bankOMR), bd.creditOMR) !== previewCalculations.total) {
+      if (addOMR(bd.cashOMR, bd.bankOMR) !== previewCalculations.total) {
         setFeedback({
           type: 'err',
           text: `مجموع الدفع المتعدد (${splitSumOMR} ⃄) يجب أن يطابق إجمالي الفاتورة (${previewCalculations.total} ⃄)`,
@@ -1072,13 +1110,8 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
     const typedCustPhone = formatPhoneClean(customerPhoneInput);
     const normTypedPhone = normalizePhoneForSearch(typedCustPhone);
 
-    if (paymentMethod === 'split' && paymentBreakdown) {
-      if (d(paymentBreakdown.creditOMR).gt(0) && !partyId && !(isCustomerDoc && typedCustName && normTypedPhone.length >= 6)) {
-        setFeedback({ type: 'err', text: 'يرجى اختيار أو كتابة بيانات العميل/المورد عند وجود جزء آجل في الدفع المتعدد' });
-        return;
-      }
-    } else if (paymentMethod === 'credit' && !partyId && !(isCustomerDoc && typedCustName && normTypedPhone.length >= 6)) {
-      setFeedback({ type: 'err', text: 'يرجى اختيار العميل أو المورد (أو كتابة اسمه وهاتفه) للفواتير الآجلة' });
+    if (paymentMethod === 'credit') {
+      setFeedback({ type: 'err', text: 'تم إيقاف خيار الدفع الآجل (ذمم) في نقطة البيع. يرجى اختيار نقدي أو بطاقة أو دفع متعدد.' });
       return;
     }
 
@@ -1382,23 +1415,127 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                   المبيعات (<span className="font-mono-num">{openShift.salesCount}</span>):{' '}
                   <strong className="font-mono-num text-slate-900">{openShift.totalSalesOMR} <OmrSymbol /></strong>
                 </span>
+                {d(openShift.totalWithdrawnOMR || '0').gt(0) && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-amber-800">
+                      المسحوبات:{' '}
+                      <strong className="font-mono-num">{toOMR(openShift.totalWithdrawnOMR || '0')} <OmrSymbol /></strong>
+                    </span>
+                  </>
+                )}
                 <span aria-hidden="true">·</span>
                 <span className="text-slate-600">
                   المتوقع بالصندوق:{' '}
                   <strong className="font-mono-num text-emerald-700">{openShift.expectedCashOMR} <OmrSymbol /></strong>
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setCountedCashInput(openShift.expectedCashOMR);
-                  setShowCloseShiftForm((v) => !v);
-                }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
-              >
-                إغلاق نقطة البيع
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {onShiftCashWithdrawal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCloseShiftForm(false);
+                      setShowWithdrawForm((v) => !v);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                  >
+                    <Banknote className="w-3.5 h-3.5" />
+                    سحب نقدي
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowShiftReportModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                >
+                  <FileBarChart2 className="w-3.5 h-3.5" />
+                  تقرير نقاط البيع
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowWithdrawForm(false);
+                    setCountedCashInput(openShift.expectedCashOMR);
+                    setShowCloseShiftForm((v) => !v);
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer"
+                >
+                  إغلاق نقطة البيع
+                </button>
+              </div>
             </div>
+
+            {showWithdrawForm && onShiftCashWithdrawal && (
+              <form
+                onSubmit={handleWithdrawSubmit}
+                className="border-t border-amber-100 bg-amber-50/40 rounded-lg p-3 flex flex-wrap items-end gap-3 text-xs"
+              >
+                <div>
+                  <label className="block text-amber-900 font-medium mb-1">
+                    المبلغ المسحوب (<OmrSymbol />)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    placeholder="0.000"
+                    value={withdrawAmountInput}
+                    onChange={(e) => setWithdrawAmountInput(e.target.value)}
+                    className="w-36 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-mono-num text-slate-900"
+                  />
+                </div>
+                <div className="flex-1 min-w-[200px]">
+                  <label className="block text-amber-900 font-medium mb-1">
+                    سبب السحب (إلزامي)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={300}
+                    placeholder="مثال: مصروفات نثرية / إيداع بنكي / عهدة..."
+                    value={withdrawReasonInput}
+                    onChange={(e) => setWithdrawReasonInput(e.target.value)}
+                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-slate-900"
+                  />
+                </div>
+                <div className="text-[11px] text-amber-900 pb-1.5">
+                  الموظف: <strong>{currentEmployeeName}</strong>
+                </div>
+                <button
+                  type="submit"
+                  disabled={withdrawingCash}
+                  className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50 cursor-pointer"
+                >
+                  {withdrawingCash ? 'جاري التسجيل...' : 'تأكيد السحب'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowWithdrawForm(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 cursor-pointer"
+                >
+                  إلغاء
+                </button>
+              </form>
+            )}
+
+            {(openShift.cashWithdrawals?.length ?? 0) > 0 && (
+              <div className="border-t border-slate-100 pt-2.5 text-[11px] text-slate-600 space-y-1">
+                <div className="font-semibold text-slate-700">مسحوبات هذه الوردية:</div>
+                <div className="flex flex-wrap gap-2">
+                  {openShift.cashWithdrawals!.map((w) => (
+                    <span
+                      key={w.id}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-amber-900"
+                    >
+                      <strong className="font-mono-num">{toOMR(w.amountOMR)} <OmrSymbol /></strong>
+                      <span>— {w.reason}</span>
+                      <span className="text-amber-700/90">({w.withdrawnByName})</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {showCloseShiftForm && (
               <form
@@ -1462,12 +1599,22 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                 />
               </div>
             </div>
-            <button
-              type="submit"
-              className="w-full sm:w-auto rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
-            >
-              فتح نقطة البيع
-            </button>
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setShowShiftReportModal(true)}
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+              >
+                <FileBarChart2 className="w-3.5 h-3.5" />
+                تقرير نقاط البيع
+              </button>
+              <button
+                type="submit"
+                className="flex-1 sm:flex-initial rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+              >
+                فتح نقطة البيع
+              </button>
+            </div>
           </form>
         )}
       </div>
@@ -1690,8 +1837,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
               >
                 <option value="cash">نقدي (الصندوق)</option>
                 <option value="bank">تحويل بنكي / بطاقة</option>
-                <option value="credit">آجل (ذمم)</option>
-                <option value="split">دفع متعدد (نقد + بطاقة + آجل)</option>
+                <option value="split">دفع متعدد (نقد + بطاقة)</option>
               </select>
             </div>
 
@@ -2113,15 +2259,16 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const rem = toOMR(d(previewCalculations.total).minus(d(splitCash || '0')).minus(d(splitCredit || '0')));
+                    const rem = toOMR(d(previewCalculations.total).minus(d(splitCash || '0')));
                     setSplitBank(d(rem).gte(0) ? rem : '0.000');
+                    setSplitCredit('0.000');
                   }}
                   className="text-[11px] font-medium text-emerald-700 hover:underline cursor-pointer"
                 >
                   إكمال المتبقي بالبطاقة تلقائياً
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">نقدي</label>
                   <input
@@ -2139,16 +2286,6 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                     inputMode="decimal"
                     value={splitBank}
                     onChange={(e) => setSplitBank(e.target.value)}
-                    className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono-num"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">آجل (ذمم)</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={splitCredit}
-                    onChange={(e) => setSplitCredit(e.target.value)}
                     className="w-full rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono-num"
                   />
                 </div>
@@ -3491,6 +3628,15 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
         snapshot={snapshot}
         employeeId={resolvedEmployeeId}
         employeeName={currentEmployeeName}
+      />
+      <PosShiftsReportModal
+        open={showShiftReportModal}
+        onClose={() => setShowShiftReportModal(false)}
+        snapshot={snapshot}
+        activeBranchId={activeBranchId}
+        accessibleBranches={accessibleBranches && accessibleBranches.length > 0 ? accessibleBranches : [activeBranch]}
+        companyName={companyProfile.companyName}
+        companyProfile={companyProfile}
       />
     </div>
   );

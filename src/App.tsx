@@ -90,6 +90,7 @@ import type {
   Product,
   RegisterShift,
   SalesCommissionConfig,
+  ShiftCashWithdrawal,
   StockReceiptLine,
   StockReceiptVoucher,
   StocktakeRecord,
@@ -1989,6 +1990,105 @@ export default function App() {
       setBannerMessage('تم فتح نقطة البيع محلياً فقط. يرجى الاتصال وتسجيل الدخول لحفظها في السحابة.');
     }
     return shift;
+  };
+
+  const handleShiftCashWithdrawal = async (
+    shiftId: string,
+    amountInput: string,
+    reasonInput: string,
+  ): Promise<void> => {
+    const current = snapshotRef.current ?? snapshot;
+    if (!current) throw new Error('قاعدة البيانات غير جاهزة');
+    const shift = (current.registerShifts ?? []).find(
+      (s) => s.id === shiftId && s.branchId === activeBranchId && s.status === 'open',
+    );
+    if (!shift) throw new Error('لا توجد نقطة بيع مفتوحة لإتمام السحب النقدي.');
+
+    let amountOMR: string;
+    try {
+      const parsed = d(amountInput.trim());
+      if (!parsed.isFinite() || parsed.lte(0)) {
+        throw new Error('invalid');
+      }
+      amountOMR = toOMR(parsed);
+    } catch {
+      throw new Error('يرجى إدخال مبلغ سحب صحيح أكبر من صفر.');
+    }
+
+    const reason = reasonInput.trim().slice(0, 300);
+    if (!reason) {
+      throw new Error('يرجى كتابة سبب السحب النقدي.');
+    }
+
+    const existingWithdrawals = shift.cashWithdrawals ?? [];
+    if (existingWithdrawals.length >= 100) {
+      throw new Error('تم الوصول إلى الحد الأقصى لعمليات السحب النقدي في هذه الوردية.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const withdrawal: ShiftCashWithdrawal = {
+      id: `wd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      amountOMR,
+      reason,
+      withdrawnBy: effectiveEmployeeId,
+      withdrawnByName: effectiveEmployeeName || 'موظف نقطة البيع',
+      createdAt: nowIso,
+    };
+
+    const nextWithdrawals = [...existingWithdrawals, withdrawal];
+    const nextTotalWithdrawn = addOMR(shift.totalWithdrawnOMR ?? '0.000', amountOMR);
+    const nextExpectedCash = subOMR(shift.expectedCashOMR, amountOMR);
+
+    const updatedShift: RegisterShift = {
+      ...shift,
+      totalWithdrawnOMR: nextTotalWithdrawn,
+      cashWithdrawals: nextWithdrawals,
+      expectedCashOMR: nextExpectedCash,
+    };
+
+    const next = structuredClone(current);
+    next.registerShifts = (next.registerShifts ?? []).map((s) =>
+      s.id === updatedShift.id ? updatedShift : s,
+    );
+
+    const cashTreasury = next.treasuries.find(
+      (t) => t.branchId === shift.branchId && t.treasuryType === 'cash',
+    );
+    let updatedTreasuryBalance: string | undefined;
+    if (cashTreasury) {
+      updatedTreasuryBalance = subOMR(cashTreasury.balanceOMR, amountOMR);
+      cashTreasury.balanceOMR = updatedTreasuryBalance;
+      cashTreasury.updatedAt = nowIso;
+    }
+
+    snapshotRef.current = next;
+    await storageRef.current.saveSnapshot(next);
+    setSnapshot(next);
+
+    if (isOnline && authUser) {
+      try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'registerShifts', updatedShift.id), {
+          totalWithdrawnOMR: nextTotalWithdrawn,
+          cashWithdrawals: nextWithdrawals,
+          expectedCashOMR: nextExpectedCash,
+        });
+        if (cashTreasury && updatedTreasuryBalance !== undefined) {
+          batch.update(doc(db, 'treasuries', cashTreasury.id), {
+            balanceOMR: updatedTreasuryBalance,
+            updatedAt: nowIso,
+          });
+        }
+        await batch.commit();
+      } catch (err) {
+        setBannerMessage(
+          `تم تسجيل السحب النقدي محلياً، لكن تعذر حفظه سحابياً: ${err instanceof Error ? err.message : 'خطأ في الاتصال'}.`,
+        );
+        handleFirestoreError(err, OperationType.UPDATE, `registerShifts/${updatedShift.id}`);
+      }
+    } else {
+      setBannerMessage('تم تسجيل السحب النقدي محلياً فقط. يرجى الاتصال لمزامنته سحابياً.');
+    }
   };
 
   const handleAddProduct = async (product: Product) => {
@@ -4311,6 +4411,8 @@ export default function App() {
                 onUpdateCompanyProfile={handleUpdateCompanyProfile}
                 onOpenShift={handleOpenShift}
                 onCloseShift={async (payload) => { await handleEnqueueAndApply('close_shift', payload); }}
+                onShiftCashWithdrawal={handleShiftCashWithdrawal}
+                accessibleBranches={safeAccessibleBranches}
               />
             )}
 

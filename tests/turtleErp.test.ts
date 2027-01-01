@@ -46,6 +46,12 @@ import {
   parseCustomersSheetMatrix,
 } from '../src/lib/customersExcel.ts';
 import {
+  buildPosShiftsReportPrintHtml,
+  buildPosShiftsReportRows,
+  computeShiftReportRow,
+  summarizePosShiftsReport,
+} from '../src/lib/posShiftReport.ts';
+import {
   calculateLineVAT,
   generateOmanVATReturn,
   resolveProductPriceForTaxMode,
@@ -4844,6 +4850,150 @@ describe('TURTLE ERP — Instant Automatic Cloud Sync Coalescing & FIFO Retry', 
     const convertedIncl = resolveProductPriceForTaxMode('10.000', false, stdRule, 'inclusive');
     expect(convertedIncl).toBe('10.500');
     expect(calculateLineVAT('1', convertedIncl, stdRule, 'inclusive').netOMR).toBe('10.000');
+  });
+
+  it('builds POS shifts report with cash/bank/split sales, returns, cash withdrawals, variance status, and date filtering', () => {
+    const shiftShortage = {
+      id: 'sh-1',
+      branchId: 'branch-muscat',
+      registerName: 'الكاشير الرئيسي - 01',
+      cashierId: 'u-1',
+      cashierName: 'أحمد',
+      openedAt: '2026-12-10T08:00:00.000Z',
+      closedAt: '2026-12-10T20:00:00.000Z',
+      openingCashOMR: '100.000',
+      expectedCashOMR: '115.000', // 100 + 30 cash sale + 10 split cash - 5 cash return - 20 withdrawal
+      countedCashOMR: '110.000',
+      varianceOMR: '-5.000',
+      totalSalesOMR: '55.000',
+      totalReturnsOMR: '5.000',
+      totalWithdrawnOMR: '20.000',
+      cashWithdrawals: [
+        {
+          id: 'wd-1',
+          amountOMR: '20.000',
+          reason: 'إيداع بنكي منتصف اليوم',
+          withdrawnBy: 'u-1',
+          withdrawnByName: 'أحمد',
+          createdAt: '2026-12-10T14:00:00.000Z',
+        },
+      ],
+      salesCount: 2,
+      status: 'closed' as const,
+    };
+
+    const shiftSurplus = {
+      id: 'sh-2',
+      branchId: 'branch-muscat',
+      registerName: 'الكاشير 02',
+      cashierId: 'u-2',
+      cashierName: 'منى',
+      openedAt: '2026-12-15T08:00:00.000Z',
+      closedAt: '2026-12-15T18:00:00.000Z',
+      openingCashOMR: '50.000',
+      expectedCashOMR: '50.000',
+      countedCashOMR: '52.000',
+      varianceOMR: '2.000',
+      totalSalesOMR: '0.000',
+      totalReturnsOMR: '0.000',
+      salesCount: 0,
+      status: 'closed' as const,
+    };
+
+    const invoices = [
+      {
+        id: 'inv-1',
+        branchId: 'branch-muscat',
+        shiftId: 'sh-1',
+        docType: 'sale',
+        paymentMethod: 'cash',
+        totalOMR: '30.000',
+        createdAt: '2026-12-10T09:00:00.000Z',
+      },
+      {
+        id: 'inv-2',
+        branchId: 'branch-muscat',
+        shiftId: 'sh-1',
+        docType: 'sale',
+        paymentMethod: 'split',
+        paymentBreakdown: { cashOMR: '10.000', bankOMR: '15.000', creditOMR: '0.000' },
+        totalOMR: '25.000',
+        createdAt: '2026-12-10T11:00:00.000Z',
+      },
+      {
+        id: 'inv-3',
+        branchId: 'branch-muscat',
+        shiftId: 'sh-1',
+        docType: 'sale_return',
+        paymentMethod: 'cash',
+        totalOMR: '5.000',
+        createdAt: '2026-12-10T15:00:00.000Z',
+      },
+    ] as unknown as Parameters<typeof computeShiftReportRow>[1];
+
+    const row1 = computeShiftReportRow(shiftShortage, invoices, 'فرع مسقط');
+    expect(row1.cashSalesOMR).toBe('40.000');
+    expect(row1.bankSalesOMR).toBe('15.000');
+    expect(row1.totalSalesOMR).toBe('55.000');
+    expect(row1.totalReturnsOMR).toBe('5.000');
+    expect(row1.totalWithdrawnOMR).toBe('20.000');
+    expect(row1.expectedCashOMR).toBe('115.000');
+    expect(row1.varianceStatus).toBe('shortage');
+
+    const filtered = buildPosShiftsReportRows(
+      [shiftShortage, shiftSurplus],
+      invoices,
+      { 'branch-muscat': 'فرع مسقط' },
+      { branchId: 'branch-muscat', fromDate: '2026-12-10', toDate: '2026-12-12' },
+    );
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0].shift.id).toBe('sh-1');
+
+    const allRows = buildPosShiftsReportRows(
+      [shiftShortage, shiftSurplus],
+      invoices,
+      { 'branch-muscat': 'فرع مسقط' },
+      { branchId: 'branch-muscat' },
+    );
+    const summary = summarizePosShiftsReport(allRows);
+    expect(summary.totalShifts).toBe(2);
+    expect(summary.totalCashSalesOMR).toBe('40.000');
+    expect(summary.totalBankSalesOMR).toBe('15.000');
+    expect(summary.totalWithdrawnOMR).toBe('20.000');
+    expect(summary.totalVarianceOMR).toBe('-3.000');
+    expect(summary.shiftsWithVarianceCount).toBe(2);
+
+    const html = buildPosShiftsReportPrintHtml(allRows, {
+      companyName: 'TURTLE ERP',
+      companyProfile: {
+        companyName: 'TURTLE ERP',
+        logoDataUrl: 'https://example.com/logo.png',
+        vatNumber: 'OM123456',
+        showLogoOnReceipt: true,
+      },
+      branchName: 'فرع مسقط',
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+    });
+    expect(html).toContain('إيداع بنكي منتصف اليوم');
+    expect(html).toContain('أحمد');
+    expect(html).toContain('عجز مالي');
+    expect(html).toContain('زيادة مالية');
+    expect(html).toContain('<img src="https://example.com/logo.png"');
+    expect(html).toContain('OM123456');
+
+    const htmlNoLogo = buildPosShiftsReportPrintHtml(allRows, {
+      companyName: 'TURTLE ERP',
+      companyProfile: {
+        companyName: 'TURTLE ERP',
+        logoDataUrl: 'https://example.com/logo.png',
+        showLogoOnReceipt: false,
+      },
+      branchName: 'فرع مسقط',
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+    });
+    expect(htmlNoLogo).not.toContain('<img ');
   });
 });
 

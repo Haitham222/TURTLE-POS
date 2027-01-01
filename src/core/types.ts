@@ -305,6 +305,15 @@ export interface SalesCommissionConfig {
   updatedBy?: string;
 }
 
+export interface ShiftCashWithdrawal {
+  id: string;
+  amountOMR: string;
+  reason: string;
+  withdrawnBy: string;
+  withdrawnByName: string;
+  createdAt: string;
+}
+
 export interface RegisterShift {
   id: string;
   branchId: string;
@@ -319,6 +328,8 @@ export interface RegisterShift {
   varianceOMR?: string;
   totalSalesOMR: string;
   totalReturnsOMR: string;
+  totalWithdrawnOMR?: string;
+  cashWithdrawals?: ShiftCashWithdrawal[];
   salesCount: number;
   status: 'open' | 'closed';
 }
