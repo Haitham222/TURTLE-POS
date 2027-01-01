@@ -303,8 +303,8 @@ export const AR_TO_EN_VIEWS: Record<string, string> = {
 
   // --- Individual Permissions (Labels & Descriptions) ---
   'إصدار فواتير المبيعات': 'Issue Sales Invoices',
-  'البيع النقدي وبالبطاقة والآجل والدفع المتعدد ومسح الباركود':
-    'Cash, card, credit, split payments, and barcode scanning',
+  'البيع النقدي وبالبطاقة والدفع المتعدد ومسح الباركود':
+    'Cash, card, split payments, and barcode scanning',
   'إصدار مرتجعات المبيعات': 'Issue Sales Returns',
   'تسجيل المرتجعات وإعادة الكميات إلى طبقات FIFO تلقائياً':
     'Record returns and restore quantities to FIFO layers automatically',
@@ -672,7 +672,7 @@ export const AR_TO_EN_VIEWS: Record<string, string> = {
   'إضافة حساب جديد': 'Add New Account',
   'إضافة حساب بنكي جديد': 'Add New Bank Account',
   'إضافة خزينة نقدية جديدة': 'Add New Cash Box',
-  'إضافة أصل ثابت (القسط الثابت للإهلاك الشهري)': 'Add Fixed Asset (Straight-Line Monthly Dep.)',
+  'إضافة أصل ثابت (القسط الثابت الشهري)': 'Add Fixed Asset (Straight-Line Monthly)',
   'إصدار الفواتير، مسح الباركود، وإغلاق الوردية': 'Issue invoices, scan barcodes, and close shifts',
   'إصدار مستند تشغيلي (مبيعات / مشتريات / مرتجعات)': 'Issue Document (Sale / Purchase / Return)',
   'إصدار مستند تشغيلي (المبيعات / المرتجع)': 'Issue Document (Sales / Return)',
@@ -1601,4 +1601,19 @@ export const AR_TO_EN_VIEWS: Record<string, string> = {
   'تنبيه فوارق مالية:': 'Financial Variance Alert:',
   'جميع نقاط البيع المغلقة خلال الفترة المحددة متطابقة مالياً بدون أي فوارق.':
     'All closed POS shifts in the selected period are balanced with no variances.',
+  'إضافة أصل جديد': 'Add New Asset',
+  'اسم الأصل': 'Asset Name',
+  'سعر الشراء': 'Purchase Price',
+  'إجمالي سعر الشراء': 'Total Purchase Price',
+  'القيمة المتبقية': 'Remaining Value',
+  'المدة (أشهر)': 'Duration (Months)',
+  'الفئة (أجهزة / أثاث / سيارات)...': 'Category (Devices / Furniture / Vehicles)...',
+  'إضافة الأصل': 'Add Asset',
+  'المخصوم حتى الآن': 'Deducted So Far',
+  'القيمة الحالية': 'Current Value',
+  'خصم القسط الشهري': 'Deduct Monthly Amount',
+  'مكتمل الخصم': 'Fully Deducted',
+  'لا توجد أصول مضافة حالياً.': 'No assets added yet.',
+  'بيان مبسط بجميع الأصول وسعر الشراء والقيمة المتبقية والقسط الشهري والمخصوم والقيمة الحالية':
+    'Simplified statement of all assets with purchase price, remaining value, monthly deduction, deducted amount, and current value',
 };

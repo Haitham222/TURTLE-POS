@@ -10,7 +10,7 @@ export interface CustomerExportRow {
   totalSalesOMR: string;
   availableRewardsOMR: string;
   activeGiftCardsBalanceOMR: string;
-  balanceOMR: string;
+  balanceOMR?: string;
 }
 
 export interface ParsedCustomerImportRow {
@@ -155,7 +155,6 @@ export function exportCustomersToExcel(
     'إجمالي المشتريات',
     'المكافآت المتاحة',
     'رصيد بطاقات الإهداء',
-    'الرصيد الآجل',
   ];
 
   const aoa: (string | number)[][] = [
@@ -168,7 +167,6 @@ export function exportCustomersToExcel(
       Number(r.totalSalesOMR || '0'),
       Number(r.availableRewardsOMR || '0'),
       Number(r.activeGiftCardsBalanceOMR || '0'),
-      Number(r.balanceOMR || '0'),
     ]),
   ];
 
@@ -181,7 +179,6 @@ export function exportCustomersToExcel(
     { wch: 18 },
     { wch: 18 },
     { wch: 20 },
-    { wch: 16 },
   ];
 
   // Keep phone & tax number cells explicitly formatted as text

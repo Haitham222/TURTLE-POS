@@ -26,7 +26,7 @@ const DOC_TYPE_LABELS: Record<Invoice['docType'], string> = {
 const PAYMENT_LABELS: Record<Invoice['paymentMethod'], string> = {
   cash: 'نقداً (الخزينة)',
   bank: 'تحويل / بطاقة (البنك)',
-  credit: 'آجل (ذمم العميل/المورد)',
+  credit: 'سابق',
   split: 'دفع متعدد',
 };
 

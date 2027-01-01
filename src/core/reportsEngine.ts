@@ -77,7 +77,7 @@ export interface ReportDataset {
 const PAYMENT_LABELS: Record<string, string> = {
   cash: 'نقدي',
   bank: 'بطاقة / تحويل',
-  credit: 'آجل',
+  credit: '—',
   split: 'دفع متعدد',
 };
 
@@ -2117,27 +2117,27 @@ export function buildFixedAssetsReport(params: {
       monthlyDepOMR: toOMR(monthly),
       accumulatedDepOMR: toOMR(asset.accumulatedDepOMR),
       bookValueOMR: toOMR(bookVal),
-      status: asset.status === 'fully_depreciated' ? 'مهلك بالكامل' : 'نشط',
+      status: asset.status === 'fully_depreciated' ? 'مكتمل الخصم' : 'نشط',
     };
   });
 
   return {
     type: 'fixed_assets',
-    title: 'سجل الأصول الثابتة والإهلاك الشهري',
-    subtitle: 'بيان تفصيلي بجميع الأصول الثابتة والتكلفة الأصلية وقيمة الخردة والقسط الشهري ومجمع الإهلاك وصافي القيمة الدفترية',
-    sheetName: 'الأصول الثابتة',
+    title: 'سجل الأصول',
+    subtitle: 'بيان مبسط بجميع الأصول وسعر الشراء والقيمة المتبقية والقسط الشهري والمخصوم والقيمة الحالية',
+    sheetName: 'الأصول',
     columns: [
       { key: 'assetCode', label: 'رمز الأصل', type: 'text', align: 'left' },
-      { key: 'name', label: 'اسم الأصل الثابت', type: 'text' },
+      { key: 'name', label: 'اسم الأصل', type: 'text' },
       { key: 'category', label: 'الفئة', type: 'text' },
       { key: 'branch', label: 'الفرع', type: 'text' },
       { key: 'acquisitionDate', label: 'تاريخ الإضافة', type: 'text', align: 'left' },
-      { key: 'costOMR', label: 'التكلفة (⃄)', type: 'omr' },
-      { key: 'salvageValueOMR', label: 'الخردة (⃄)', type: 'omr' },
-      { key: 'usefulLifeMonths', label: 'العمر (شهور)', type: 'number', align: 'center' },
+      { key: 'costOMR', label: 'سعر الشراء (⃄)', type: 'omr' },
+      { key: 'salvageValueOMR', label: 'القيمة المتبقية (⃄)', type: 'omr' },
+      { key: 'usefulLifeMonths', label: 'المدة (أشهر)', type: 'number', align: 'center' },
       { key: 'monthlyDepOMR', label: 'القسط الشهري (⃄)', type: 'omr' },
-      { key: 'accumulatedDepOMR', label: 'مجمع الإهلاك (⃄)', type: 'omr' },
-      { key: 'bookValueOMR', label: 'القيمة الدفترية (⃄)', type: 'omr' },
+      { key: 'accumulatedDepOMR', label: 'المخصوم حتى الآن (⃄)', type: 'omr' },
+      { key: 'bookValueOMR', label: 'القيمة الحالية (⃄)', type: 'omr' },
       { key: 'status', label: 'الحالة', type: 'text', align: 'center' },
     ],
     rows,
@@ -2160,10 +2160,10 @@ export function buildFixedAssetsReport(params: {
         : undefined,
     summaryMetrics: [
       { label: 'عدد الأصول', value: `${rows.length} (${activeCount} نشط)` },
-      { label: 'إجمالي التكلفة الأصلية', value: `${toOMR(totalCost)} ⃄` },
+      { label: 'إجمالي سعر الشراء', value: `${toOMR(totalCost)} ⃄` },
       { label: 'القسط الشهري النشط', value: `${toOMR(totalMonthly)} ⃄` },
-      { label: 'مجمع الإهلاك المتراكم', value: `${toOMR(totalAccumDep)} ⃄`, tone: 'red' },
-      { label: 'صافي القيمة الدفترية', value: `${toOMR(totalBookVal)} ⃄`, tone: 'emerald' },
+      { label: 'المخصوم حتى الآن', value: `${toOMR(totalAccumDep)} ⃄`, tone: 'red' },
+      { label: 'القيمة الحالية', value: `${toOMR(totalBookVal)} ⃄`, tone: 'emerald' },
     ],
   };
 }

@@ -1111,7 +1111,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
     const normTypedPhone = normalizePhoneForSearch(typedCustPhone);
 
     if (paymentMethod === 'credit') {
-      setFeedback({ type: 'err', text: 'تم إيقاف خيار الدفع الآجل (ذمم) في نقطة البيع. يرجى اختيار نقدي أو بطاقة أو دفع متعدد.' });
+      setFeedback({ type: 'err', text: 'طريقة السداد غير متاحة. يرجى اختيار نقدي أو بطاقة أو دفع متعدد.' });
       return;
     }
 
@@ -3342,14 +3342,6 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                               <span>
                                 الإجمالي: <strong className="font-mono-num text-slate-800">{summary.totalSalesOMR} <OmrSymbol /></strong>
                               </span>
-                              {d(cust.balanceOMR).gt(0) && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="text-amber-700">
-                                    آجل: <strong className="font-mono-num">{cust.balanceOMR} <OmrSymbol /></strong>
-                                  </span>
-                                </>
-                              )}
                             </div>
                           )}
                         </div>
@@ -3397,10 +3389,6 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                               <span aria-hidden="true">·</span>
                               <span>
                                 إجمالي المبيعات: <strong className="font-mono-num text-emerald-700">{summary.totalSalesOMR} <OmrSymbol /></strong>
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <span>
-                                الرصيد الآجل: <strong className="font-mono-num text-slate-900">{selectedModalCustomer.balanceOMR} <OmrSymbol /></strong>
                               </span>
                               {summary.lastPurchaseDate && (
                                 <>
@@ -3468,9 +3456,9 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                                     ? 'نقدي'
                                     : inv.paymentMethod === 'bank'
                                     ? 'بطاقة/تحويل'
-                                    : inv.paymentMethod === 'credit'
-                                    ? 'آجل'
-                                    : 'متعدد';
+                                    : inv.paymentMethod === 'split'
+                                    ? 'متعدد'
+                                    : '—';
 
                                 return (
                                   <React.Fragment key={inv.id}>

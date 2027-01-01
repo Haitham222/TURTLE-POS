@@ -92,7 +92,7 @@ export const ALL_PERMISSIONS: PermissionMeta[] = [
   {
     key: 'pos_sell',
     label: 'إصدار فواتير المبيعات',
-    description: 'البيع النقدي وبالبطاقة والآجل والدفع المتعدد ومسح الباركود',
+    description: 'البيع النقدي وبالبطاقة والدفع المتعدد ومسح الباركود',
     group: 'pos',
   },
   {

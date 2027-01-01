@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { CurrencySymbol, OmrSymbol } from '../OmrSymbol.tsx';
 import { BookOpen, Building, FileSpreadsheet, Plus, Printer, RotateCcw } from 'lucide-react';
 import { computeFinancialStatements } from '../../core/accountingEngine.ts';
-import { d, subOMR, toOMR } from '../../core/decimal.ts';
+import { d, subOMR, sumOMR, toOMR } from '../../core/decimal.ts';
 import { resolveBranchCurrency } from '../../core/gccCountries.ts';
 import {
   buildAccountsReport,
@@ -133,9 +133,9 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
         userId,
         timestamp: new Date().toISOString(),
       });
-      setFeedback(`تم ترحيل قسط الإهلاك الشهري للأصل "${asset.name}" بقيد مزدوج آلي.`);
+      setFeedback(`تم خصم القسط الشهري للأصل "${asset.name}" وتحديث قيمته.`);
     } catch (err) {
-      setFeedback(err instanceof Error ? err.message : 'تعذر ترحيل الإهلاك');
+      setFeedback(err instanceof Error ? err.message : 'تعذر خصم القسط الشهري');
     }
   };
 
@@ -208,7 +208,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
   const handleExportAllPdf = () => {
     printOrganizedMultiSectionPdfReport({
       title: 'التقرير الشامل للمحاسبة والأصول الثابتة',
-      subtitle: 'يشمل القيود اليومية، دفتر الأستاذ العام، ميزان المراجعة، قائمة الدخل، المركز المالي، الأصول الثابتة والإهلاك، ودليل الحسابات',
+      subtitle: 'يشمل القيود اليومية، دفتر الأستاذ العام، ميزان المراجعة، قائمة الدخل، المركز المالي، الأصول الثابتة، ودليل الحسابات',
       datasets: buildAllAccountingDatasets(),
       meta: buildExportMeta(),
       filePrefix: 'accounting-assets-full-report',
@@ -696,11 +696,32 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
       )}
 
       {subTab === 'assets' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
+          {/* Quick Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-xs text-slate-500">عدد الأصول</div>
+              <div className="text-xl font-bold font-mono-num text-slate-900 mt-1">{scopedAssets.length}</div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4">
+              <div className="text-xs text-slate-500">إجمالي سعر الشراء</div>
+              <div className="text-lg font-bold font-mono-num text-slate-900 mt-1">
+                {sumOMR(scopedAssets.map((a) => a.costOMR))} <OmrSymbol />
+              </div>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+              <div className="text-xs text-emerald-800">القيمة الحالية</div>
+              <div className="text-lg font-bold font-mono-num text-emerald-900 mt-1">
+                {sumOMR(scopedAssets.map((a) => subOMR(a.costOMR, a.accumulatedDepOMR)))} <OmrSymbol />
+              </div>
+            </div>
+          </div>
+
+          {/* Add Asset Form */}
           <form onSubmit={handleCreateAsset} className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
             <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
               <Building className="w-4 h-4 text-slate-700" />
-              <h3 className="text-sm font-bold text-slate-900">إضافة أصل ثابت (القسط الثابت للإهلاك الشهري)</h3>
+              <h3 className="text-sm font-bold text-slate-900">إضافة أصل جديد</h3>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 items-end">
               <div>
@@ -715,18 +736,18 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                 />
               </div>
               <div className="col-span-2">
-                <label className="block text-xs text-slate-600 mb-1">اسم الأصل الثابت</label>
+                <label className="block text-xs text-slate-600 mb-1">اسم الأصل</label>
                 <input
                   type="text"
                   required
-                  placeholder="مثال: طابعة باركود صناعية"
+                  placeholder="مثال: طابعة باركود / جهاز كاشير"
                   value={assetName}
                   onChange={(e) => setAssetName(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-600 mb-1">التكلفة (<OmrSymbol />)</label>
+                <label className="block text-xs text-slate-600 mb-1">سعر الشراء (<OmrSymbol />)</label>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -736,7 +757,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-600 mb-1">قيمة الخردة</label>
+                <label className="block text-xs text-slate-600 mb-1">القيمة المتبقية</label>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -746,7 +767,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-xs text-slate-600 mb-1">العمر (شهور)</label>
+                <label className="block text-xs text-slate-600 mb-1">المدة (أشهر)</label>
                 <input
                   type="number"
                   min={1}
@@ -756,10 +777,10 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                 />
               </div>
             </div>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <input
                 type="text"
-                placeholder="الفئة (أجهزة ومعدات / أثاث / مركبات)..."
+                placeholder="الفئة (أجهزة / أثاث / سيارات)..."
                 value={assetCategory}
                 onChange={(e) => setAssetCategory(e.target.value)}
                 className="w-64 rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
@@ -769,11 +790,12 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                إضافة الأصل الثابت
+                إضافة الأصل
               </button>
             </div>
           </form>
 
+          {/* Simple Assets Table */}
           <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900">سجل الأصول (<OmrSymbol />)</h3>
@@ -802,42 +824,50 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                   <tr>
                     <th className="px-4 py-3 font-semibold">الرمز</th>
                     <th className="px-4 py-3 font-semibold">الأصل</th>
-                    <th className="px-4 py-3 font-semibold">التكلفة</th>
-                    <th className="px-4 py-3 font-semibold">الخردة</th>
+                    <th className="px-4 py-3 font-semibold">سعر الشراء</th>
+                    <th className="px-4 py-3 font-semibold">القيمة المتبقية</th>
                     <th className="px-4 py-3 font-semibold">القسط الشهري</th>
-                    <th className="px-4 py-3 font-semibold">مجمع الإهلاك</th>
-                    <th className="px-4 py-3 font-semibold">القيمة الدفترية</th>
+                    <th className="px-4 py-3 font-semibold">المخصوم حتى الآن</th>
+                    <th className="px-4 py-3 font-semibold">القيمة الحالية</th>
                     <th className="px-4 py-3 font-semibold">إجراء</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {scopedAssets.map((asset) => {
-                    const monthly = toOMR(
-                      d(asset.costOMR).minus(d(asset.salvageValueOMR)).dividedBy(asset.usefulLifeMonths),
-                    );
-                    const bookVal = subOMR(asset.costOMR, asset.accumulatedDepOMR);
-                    return (
-                      <tr key={asset.id}>
-                        <td className="px-4 py-3 font-mono-num text-slate-600">{asset.assetCode}</td>
-                        <td className="px-4 py-3 font-medium text-slate-900">{asset.name}</td>
-                        <td className="px-4 py-3 font-mono-num">{asset.costOMR}</td>
-                        <td className="px-4 py-3 font-mono-num text-slate-500">{asset.salvageValueOMR}</td>
-                        <td className="px-4 py-3 font-mono-num text-slate-700">{monthly}</td>
-                        <td className="px-4 py-3 font-mono-num text-amber-700">{asset.accumulatedDepOMR}</td>
-                        <td className="px-4 py-3 font-mono-num font-bold text-slate-900">{bookVal} <OmrSymbol /></td>
-                        <td className="px-4 py-3">
-                          <button
-                            type="button"
-                            disabled={asset.status === 'fully_depreciated'}
-                            onClick={() => handleDepreciate(asset)}
-                            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-                          >
-                            {asset.status === 'fully_depreciated' ? 'مهلك بالكامل' : 'ترحيل إهلاك شهري'}
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {scopedAssets.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
+                        لا توجد أصول مضافة حالياً.
+                      </td>
+                    </tr>
+                  ) : (
+                    scopedAssets.map((asset) => {
+                      const monthly = toOMR(
+                        d(asset.costOMR).minus(d(asset.salvageValueOMR)).dividedBy(asset.usefulLifeMonths),
+                      );
+                      const bookVal = subOMR(asset.costOMR, asset.accumulatedDepOMR);
+                      return (
+                        <tr key={asset.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 font-mono-num text-slate-600">{asset.assetCode}</td>
+                          <td className="px-4 py-3 font-medium text-slate-900">{asset.name}</td>
+                          <td className="px-4 py-3 font-mono-num">{asset.costOMR}</td>
+                          <td className="px-4 py-3 font-mono-num text-slate-500">{asset.salvageValueOMR}</td>
+                          <td className="px-4 py-3 font-mono-num text-slate-700">{monthly}</td>
+                          <td className="px-4 py-3 font-mono-num text-amber-700">{asset.accumulatedDepOMR}</td>
+                          <td className="px-4 py-3 font-mono-num font-bold text-slate-900">{bookVal} <OmrSymbol /></td>
+                          <td className="px-4 py-3">
+                            <button
+                              type="button"
+                              disabled={asset.status === 'fully_depreciated'}
+                              onClick={() => handleDepreciate(asset)}
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                            >
+                              {asset.status === 'fully_depreciated' ? 'مكتمل الخصم' : 'خصم القسط الشهري'}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

@@ -333,8 +333,8 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
             )}
             {invoice.paymentMethod === 'split' && invoice.paymentBreakdown && (
               <div className="text-[11px] text-black pt-1">
-                دفع متعدد: نقدي {fmtAmt(invoice.paymentBreakdown.cashOMR)} · بطاقة {fmtAmt(invoice.paymentBreakdown.bankOMR)} · آجل{' '}
-                {fmtAmt(invoice.paymentBreakdown.creditOMR)} <CurrencySymbol code={displayCur.currencyCode} />
+                دفع متعدد: نقدي {fmtAmt(invoice.paymentBreakdown.cashOMR)} · بطاقة {fmtAmt(invoice.paymentBreakdown.bankOMR)}{' '}
+                <CurrencySymbol code={displayCur.currencyCode} />
               </div>
             )}
           </div>

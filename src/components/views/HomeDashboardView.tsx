@@ -293,18 +293,14 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
 
     let cashSales = d(0);
     let bankSales = d(0);
-    let creditSales = d(0);
     for (const inv of salesInvoices) {
       if (inv.paymentMethod === 'split' && inv.paymentBreakdown) {
         cashSales = cashSales.plus(d(inv.paymentBreakdown.cashOMR));
         bankSales = bankSales.plus(d(inv.paymentBreakdown.bankOMR));
-        creditSales = creditSales.plus(d(inv.paymentBreakdown.creditOMR));
       } else if (inv.paymentMethod === 'cash') {
         cashSales = cashSales.plus(d(inv.totalOMR));
       } else if (inv.paymentMethod === 'bank') {
         bankSales = bankSales.plus(d(inv.totalOMR));
-      } else if (inv.paymentMethod === 'credit') {
-        creditSales = creditSales.plus(d(inv.totalOMR));
       }
     }
 
@@ -340,7 +336,6 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
       treasuriesTotalOMR,
       cashSalesOMR: toOMR(cashSales),
       bankSalesOMR: toOMR(bankSales),
-      creditSalesOMR: toOMR(creditSales),
       lowStockProducts,
       openShift,
       openShiftsCount: openShifts.length,
@@ -782,7 +777,7 @@ export const HomeDashboardView: React.FC<HomeDashboardViewProps> = ({
           </div>
           <div className="text-xs font-mono-num text-slate-800 space-y-0.5 pt-1">
             <div>نقدي: <strong>{stats.cashSalesOMR}</strong> <OmrSymbol /></div>
-            <div>بطاقة / بنك: <strong>{stats.bankSalesOMR}</strong> · آجل: <strong>{stats.creditSalesOMR}</strong></div>
+            <div>بطاقة / بنك: <strong>{stats.bankSalesOMR}</strong> <OmrSymbol /></div>
           </div>
         </div>
 

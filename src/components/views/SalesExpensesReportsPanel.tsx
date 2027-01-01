@@ -432,7 +432,6 @@ export const SalesExpensesReportsPanel: React.FC<SalesExpensesReportsPanelProps>
                     <option value="all">جميع الطرق</option>
                     <option value="cash">نقدي</option>
                     <option value="bank">بطاقة / تحويل</option>
-                    <option value="credit">آجل</option>
                     <option value="split">دفع متعدد</option>
                   </select>
                 </div>

@@ -275,7 +275,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           totalSalesOMR: summary.totalSalesOMR,
           availableRewardsOMR: availTotalOMR,
           activeGiftCardsBalanceOMR,
-          balanceOMR: cust.balanceOMR ?? '0.000',
         };
       });
       exportCustomersToExcel(exportRows, activeBranchName);
@@ -651,7 +650,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                   <th className="px-4 py-3 font-semibold">إجمالي المشتريات</th>
                   <th className="px-4 py-3 font-semibold">المكافآت المتاحة</th>
                   <th className="px-4 py-3 font-semibold">بطاقات الإهداء</th>
-                  <th className="px-4 py-3 font-semibold">الرصيد الآجل (<OmrSymbol />)</th>
                   <th className="px-4 py-3 font-semibold">إجراءات</th>
                 </tr>
               </thead>
@@ -720,7 +718,6 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono-num text-slate-800">{cust.balanceOMR} <OmrSymbol /></td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-3">
                           <button
