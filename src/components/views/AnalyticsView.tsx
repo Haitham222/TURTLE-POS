@@ -5,6 +5,8 @@ import { d, toOMR, toQty } from '../../core/decimal.ts';
 import { resolveBranchCurrency } from '../../core/gccCountries.ts';
 import type { ERPStateSnapshot } from '../../offline/indexedDbStore.ts';
 import { SalesExpensesReportsPanel } from './SalesExpensesReportsPanel.tsx';
+import { WarehouseReportsPanel } from './WarehouseReportsPanel.tsx';
+import { FinanceReportsPanel } from './FinanceReportsPanel.tsx';
 
 interface AnalyticsViewProps {
   snapshot: ERPStateSnapshot;
@@ -17,7 +19,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   activeBranchId,
   isConsolidatedAdminView,
 }) => {
-  const [subTab, setSubTab] = useState<'reports' | 'margins'>('reports');
+  const [subTab, setSubTab] = useState<'reports' | 'warehouse' | 'finance' | 'margins'>('reports');
   const activeBranchObj = snapshot.branches.find((b) => b.id === activeBranchId);
   const scopeCurrency = isConsolidatedAdminView
     ? resolveBranchCurrency({ countryCode: 'OM', currencyCode: 'OMR' }, snapshot.currencies)
@@ -138,6 +140,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
       <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
         {[
           { id: 'reports' as const, label: 'المبيعات والمصاريف' },
+          { id: 'warehouse' as const, label: 'المخزن' },
+          { id: 'finance' as const, label: 'المالية' },
           { id: 'margins' as const, label: 'الأرباح ونقاط البيع' },
         ].map((tab) => (
           <button
@@ -159,6 +163,18 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           activeBranchId={activeBranchId}
           isConsolidatedAdminView={isConsolidatedAdminView}
           defaultReport="sales_vs_expenses"
+        />
+      ) : subTab === 'warehouse' ? (
+        <WarehouseReportsPanel
+          snapshot={snapshot}
+          activeBranchId={activeBranchId}
+          isConsolidatedAdminView={isConsolidatedAdminView}
+        />
+      ) : subTab === 'finance' ? (
+        <FinanceReportsPanel
+          snapshot={snapshot}
+          activeBranchId={activeBranchId}
+          isConsolidatedAdminView={isConsolidatedAdminView}
         />
       ) : (
         <div className="space-y-6">

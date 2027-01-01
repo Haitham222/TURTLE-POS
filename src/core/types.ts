@@ -8,6 +8,12 @@ export type PermissionKey =
   | 'pos_sell_out_of_stock'
   | 'pos_shifts_manage'
   | 'pos_receipt_branding'
+  | 'pos_channel_pos'
+  | 'pos_channel_direct'
+  | 'pos_channel_delivery'
+  | 'pos_channel_online'
+  | 'pos_channel_wholesale'
+  | 'pos_channel_social'
   // العملاء وذمم المبيعات
   | 'customers_view'
   | 'customers_manage'
@@ -55,6 +61,7 @@ export type TaxType = 'standard' | 'zero_rated' | 'exempt';
 export type TaxMode = 'inclusive' | 'exclusive';
 export type DocType = 'sale' | 'purchase' | 'sale_return' | 'purchase_return';
 export type PaymentMethod = 'cash' | 'bank' | 'credit' | 'split';
+export type SalesChannel = 'pos' | 'direct' | 'delivery' | 'online' | 'wholesale' | 'social';
 
 export interface UserProfile {
   uid: string;
@@ -259,6 +266,12 @@ export interface Invoice {
   shippingFeeOMR?: string;
   shippingPaymentMethod?: 'cash' | 'bank';
   shippingTreasuryId?: string;
+  salesChannel?: SalesChannel;
+  supplierInvoiceRef?: string;
+  attachmentName?: string;
+  attachmentMimeType?: string;
+  attachmentSizeBytes?: number;
+  attachmentDataUrl?: string;
   notes?: string;
   customTitle?: string;
   status: 'confirmed' | 'conflict_adjusted' | 'pending_sync';

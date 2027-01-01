@@ -575,12 +575,27 @@ export const StockReceiptPanel: React.FC<StockReceiptPanelProps> = ({
             <label className="block text-xs text-slate-600 mb-1">المورد / المرجع (اختياري)</label>
             <input
               type="text"
+              list="stock-receipt-registered-suppliers"
               disabled={!canManage}
-              placeholder="مثال: شركة التوريد العالمية / شحنة #42"
+              placeholder="اختر من الموردين المسجلين أو اكتب الاسم..."
               value={supplierName}
               onChange={(e) => setSupplierName(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 disabled:bg-slate-50"
             />
+            <datalist id="stock-receipt-registered-suppliers">
+              {snapshot.parties
+                .filter((p) => p.partyType === 'supplier')
+                .map((s) => (
+                  <option key={s.id} value={s.name}>
+                    {s.phone ? `${s.phone}` : ''}
+                  </option>
+                ))}
+            </datalist>
+            {snapshot.parties.some((p) => p.partyType === 'supplier') && (
+              <p className="mt-1 text-[10px] text-slate-500">
+                اختر مورداً مسجلاً لربط السند مباشرةً بتقارير الموردين والمخزن.
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs text-slate-600 mb-1">ملاحظات السند (اختياري)</label>

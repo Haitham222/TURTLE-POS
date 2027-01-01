@@ -23,6 +23,7 @@ import type {
   Invoice,
   InvoiceLine,
   PaymentMethod,
+  SalesChannel,
   SplitPaymentBreakdown,
   StockReceiptLine,
   StockReceiptVoucher,
@@ -54,6 +55,12 @@ export interface SaleOrPurchaseInput {
   shippingFeeOMR?: string;
   shippingPaymentMethod?: 'cash' | 'bank';
   shippingTreasuryId?: string;
+  salesChannel?: SalesChannel;
+  supplierInvoiceRef?: string;
+  attachmentName?: string;
+  attachmentMimeType?: string;
+  attachmentSizeBytes?: number;
+  attachmentDataUrl?: string;
   notes?: string;
   customTitle?: string;
   items: {
@@ -85,6 +92,12 @@ export interface EditInvoiceInput {
   shippingFeeOMR?: string;
   shippingPaymentMethod?: 'cash' | 'bank';
   shippingTreasuryId?: string;
+  salesChannel?: SalesChannel;
+  supplierInvoiceRef?: string;
+  attachmentName?: string;
+  attachmentMimeType?: string;
+  attachmentSizeBytes?: number;
+  attachmentDataUrl?: string;
   notes?: string;
   customTitle?: string;
   items: {
@@ -96,6 +109,7 @@ export interface EditInvoiceInput {
     discountOMR?: string;
     taxRuleId?: string;
   }[];
+  previousProductIds?: string[];
   userId: string;
   performedByName?: string;
   timestamp: string;
@@ -299,7 +313,7 @@ export class FirestoreRemoteCommitProvider implements RemoteCommitProvider {
       if (item.opType === 'create_sale' || item.opType === 'create_purchase' || item.opType === 'create_return') {
         const inv = snapshot.invoices.find((i) => i.idempotencyKey === item.idempotencyKey);
         if (inv) {
-          const { lines, paymentBreakdown: _pb, discountOMR: _disc, ...rawHeader } = inv;
+          const { lines, discountOMR: _disc, ...rawHeader } = inv;
           batch.set(doc(db, 'invoices', inv.id), {
             ...cleanDoc(rawHeader),
             createdBy: activeUid,
@@ -397,7 +411,7 @@ export class FirestoreRemoteCommitProvider implements RemoteCommitProvider {
                 invoiceNumber?: string;
               })
             : null;
-          const { lines, paymentBreakdown: _pb, discountOMR: _disc, ...rawHeader } = inv;
+          const { lines, discountOMR: _disc, ...rawHeader } = inv;
           batch.set(invRef, {
             ...cleanDoc(rawHeader),
             createdBy: existingRemote?.createdBy ?? activeUid,
@@ -454,7 +468,10 @@ export class FirestoreRemoteCommitProvider implements RemoteCommitProvider {
             }
           }
 
-          const affectedProductIds = new Set(lines.map((l) => l.productId));
+          const affectedProductIds = new Set([
+            ...lines.map((l) => l.productId),
+            ...(editPayload.previousProductIds ?? []),
+          ]);
           for (const layer of snapshot.inventoryLayers.filter(
             (l) => l.branchId === inv.branchId && affectedProductIds.has(l.productId),
           )) {
@@ -878,10 +895,16 @@ export function applyOperationLocally(
       }
 
       const qtyStr = toQty(itemInput.quantity);
+      if (d(qtyStr).lte(0)) {
+        throw new Error(`الكمية للصنف ${product.name} يجب أن تكون أكبر من صفر`);
+      }
       const rawPrice = itemInput.unitPriceForeignOrOMR ?? product.sellPriceOMR;
       const unitPriceOMR = currency.isBase
         ? toOMR(rawPrice)
         : convertForeignToOMR(rawPrice, exchangeRateToOMR);
+      if (d(unitPriceOMR).lt(0)) {
+        throw new Error(`سعر الوحدة للصنف ${product.name} لا يمكن أن يكون سالباً`);
+      }
 
       const vatCalc = calculateLineVAT(qtyStr, unitPriceOMR, taxRule, input.taxMode);
       let fifoCostOMR = '0.000';
@@ -1173,6 +1196,16 @@ export function applyOperationLocally(
       paymentBreakdown: input.paymentBreakdown,
       treasuryId: input.treasuryId,
       ...(shippingFeeOMR ? { shippingFeeOMR, shippingPaymentMethod, ...(shippingTreasuryId ? { shippingTreasuryId } : {}) } : {}),
+      ...(input.salesChannel ? { salesChannel: input.salesChannel } : {}),
+      ...(input.supplierInvoiceRef?.trim() ? { supplierInvoiceRef: input.supplierInvoiceRef.trim().slice(0, 60) } : {}),
+      ...(input.attachmentDataUrl
+        ? {
+            attachmentDataUrl: input.attachmentDataUrl,
+            ...(input.attachmentName ? { attachmentName: input.attachmentName.slice(0, 160) } : {}),
+            ...(input.attachmentMimeType ? { attachmentMimeType: input.attachmentMimeType } : {}),
+            ...(typeof input.attachmentSizeBytes === 'number' ? { attachmentSizeBytes: input.attachmentSizeBytes } : {}),
+          }
+        : {}),
       ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
       ...(input.customTitle?.trim() ? { customTitle: input.customTitle.trim() } : {}),
       status: conflictNote ? 'conflict_adjusted' : 'pending_sync',
@@ -1193,6 +1226,9 @@ export function applyOperationLocally(
 
     if (input.paymentMethod === 'split' && input.paymentBreakdown) {
       const bd = input.paymentBreakdown;
+      if (d(bd.cashOMR).lt(0) || d(bd.bankOMR).lt(0) || d(bd.creditOMR).lt(0)) {
+        throw new Error('قيم الدفع المتعدد لا يمكن أن تكون سالبة');
+      }
       const sumSplit = addOMR(addOMR(bd.cashOMR, bd.bankOMR), bd.creditOMR);
       if (sumSplit !== totalOMR) {
         throw new Error(`مجموع الدفع المتعدد (${sumSplit} \u20C4) لا يساوي إجمالي الفاتورة (${totalOMR} \u20C4)`);
@@ -1457,10 +1493,16 @@ export function applyOperationLocally(
       }
 
       const qtyStr = toQty(itemInput.quantity);
+      if (d(qtyStr).lte(0)) {
+        throw new Error(`الكمية للصنف ${product.name} يجب أن تكون أكبر من صفر`);
+      }
       const rawPrice = itemInput.unitPriceForeignOrOMR ?? product.sellPriceOMR;
       const unitPriceOMR = currency.isBase
         ? toOMR(rawPrice)
         : convertForeignToOMR(rawPrice, exchangeRateToOMR);
+      if (d(unitPriceOMR).lt(0)) {
+        throw new Error(`سعر الوحدة للصنف ${product.name} لا يمكن أن يكون سالباً`);
+      }
 
       const vatCalc = calculateLineVAT(qtyStr, unitPriceOMR, taxRule, input.taxMode);
       let fifoCostOMR = '0.000';
@@ -1644,6 +1686,9 @@ export function applyOperationLocally(
     let newCashImpact = '0.000';
     if (input.paymentMethod === 'split' && input.paymentBreakdown) {
       const bd = input.paymentBreakdown;
+      if (d(bd.cashOMR).lt(0) || d(bd.bankOMR).lt(0) || d(bd.creditOMR).lt(0)) {
+        throw new Error('قيم الدفع المتعدد لا يمكن أن تكون سالبة');
+      }
       const sumSplit = addOMR(addOMR(bd.cashOMR, bd.bankOMR), bd.creditOMR);
       if (sumSplit !== totalOMR) {
         throw new Error(`مجموع الدفع المتعدد (${sumSplit} \u20C4) لا يساوي إجمالي الفاتورة (${totalOMR} \u20C4)`);
@@ -1777,6 +1822,14 @@ export function applyOperationLocally(
       shippingFeeOMR: newShippingFeeOMR,
       shippingPaymentMethod: newShippingPaymentMethod,
       shippingTreasuryId: newShippingTreasuryId,
+      salesChannel: input.salesChannel ?? oldInv.salesChannel,
+      supplierInvoiceRef: input.supplierInvoiceRef?.trim()
+        ? input.supplierInvoiceRef.trim().slice(0, 60)
+        : oldInv.supplierInvoiceRef,
+      attachmentName: input.attachmentDataUrl ? input.attachmentName : oldInv.attachmentName,
+      attachmentMimeType: input.attachmentDataUrl ? input.attachmentMimeType : oldInv.attachmentMimeType,
+      attachmentSizeBytes: input.attachmentDataUrl ? input.attachmentSizeBytes : oldInv.attachmentSizeBytes,
+      attachmentDataUrl: input.attachmentDataUrl ?? oldInv.attachmentDataUrl,
       notes: input.notes?.trim() ? input.notes.trim() : undefined,
       customTitle: input.customTitle?.trim() ? input.customTitle.trim() : undefined,
       status: conflictNote ? 'conflict_adjusted' : 'pending_sync',
@@ -2048,6 +2101,9 @@ export function applyOperationLocally(
       }
     }
     const amountNetOMR = toOMR(input.amountNetOMR);
+    if (d(amountNetOMR).lte(0)) {
+      throw new Error('مبلغ المصروف يجب أن يكون أكبر من صفر');
+    }
     const totalOMR = addOMR(amountNetOMR, vatAmountOMR);
     const expId = `exp-${input.idempotencyKey}`;
     const entryId = `je-${expId}`;
@@ -2551,6 +2607,21 @@ export class SyncEngine {
           restoredLayerIds,
           reversedJournalEntryIds,
         } satisfies DeleteInvoiceInput;
+      }
+    } else if (params.opType === 'edit_invoice') {
+      const editInput = params.payload as EditInvoiceInput;
+      const targetInv = snapshot.invoices.find((i) => i.id === editInput.invoiceId);
+      if (targetInv) {
+        const previousProductIds = Array.from(
+          new Set([
+            ...targetInv.lines.map((l) => l.productId),
+            ...(editInput.previousProductIds ?? []),
+          ]),
+        );
+        enrichedPayload = {
+          ...editInput,
+          previousProductIds,
+        } satisfies EditInvoiceInput;
       }
     }
 

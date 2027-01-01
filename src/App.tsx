@@ -58,6 +58,7 @@ import {
   canManageDatabaseConnection,
   DEFAULT_ROLE_PERMISSIONS,
   emailToAssignmentId,
+  getAllowedSalesChannels,
   getEffectivePermissions,
   getUserAllowedBranchIds,
   hasAnyPermission,
@@ -66,6 +67,7 @@ import {
   PRIMARY_ADMIN_EMAIL,
   ROLE_LABELS,
   ROLE_LABELS_EN,
+  SALES_CHANNEL_META,
 } from './core/permissions.ts';
 import { generateUniqueBarcode, syncVariantBarcodes } from './core/productCodes.ts';
 import type {
@@ -4400,6 +4402,11 @@ export default function App() {
                   hasPermission(effectivePermissions, 'gift_cards_redeem') ||
                   hasPermission(effectivePermissions, 'gift_cards_manage')
                 }
+                allowedSalesChannels={
+                  isCentralAdmin && !previewUser && authUser?.email?.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL
+                    ? SALES_CHANNEL_META.map((m) => m.channel)
+                    : getAllowedSalesChannels(effectivePermissions)
+                }
                 initialInvoiceSearch={posInvoiceSearch}
                 onSubmitOperation={(opType, payload) =>
                   handleEnqueueAndApply(opType, payload, undefined, {
@@ -4502,6 +4509,13 @@ export default function App() {
                 onSaveStockReceiptDraft={handleSaveStockReceiptDraft}
                 onDeleteStockReceiptDraft={handleDeleteStockReceiptDraft}
                 onDeliverStockReceipt={handleDeliverStockReceipt}
+                currentEmployeeName={effectiveEmployeeName}
+                onSubmitPurchaseInvoice={async (payload) => {
+                  await handleEnqueueAndApply(
+                    payload.docType === 'purchase' ? 'create_purchase' : 'create_return',
+                    payload,
+                  );
+                }}
               />
             )}
 

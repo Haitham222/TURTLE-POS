@@ -58,11 +58,37 @@ import {
 } from '../src/core/vatEngine.ts';
 import {
   buildAccountsReport,
+  buildAccountStatementsReport,
   buildBalanceSheetReport,
+  buildCashFlowIndirectReport,
+  buildCostPriceChangesReport,
+  buildCustomerPaymentsReport,
+  buildCustomerTransactionsReport,
+  buildExpenseCategoriesRankedReport,
   buildExpensesByCategoryReport,
   buildExpensesDetailedReport,
   buildFixedAssetsReport,
   buildGeneralLedgerReport,
+  buildWalletTransactionsReport,
+  buildPayablesToSuppliersReport,
+  buildPurchaseInvoiceDetailsReport,
+  buildPurchaseInvoicesSummaryReport,
+  buildReceivablesFromSuppliersReport,
+  buildStocktakeSummaryReport,
+  buildSupplierTransactionsReport,
+  buildSupplierTransactionsSummaryReport,
+  buildProductsSoldToCustomerReport,
+  buildSalesByBranchReport,
+  buildSalesByCategoryReport,
+  buildSalesByChannelReport,
+  buildSalesByCustomerReport,
+  buildSalesByEmployeeReport,
+  buildSalesByInvoiceReport,
+  buildSalesByPaymentMethodReport,
+  buildSalesByPaymentStatusReport,
+  buildSalesByPeriodChartData,
+  buildSalesByPeriodReport,
+  buildTransactionsByBranchReport,
   buildIncomeStatementReport,
   buildJournalEntriesReport,
   buildPartiesReport,
@@ -4995,6 +5021,877 @@ describe('TURTLE ERP — Instant Automatic Cloud Sync Coalescing & FIFO Retry', 
     });
     expect(htmlNoLogo).not.toContain('<img ');
   });
+
+  it('builds all 13 extended sales reports and period charts accurately', () => {
+    const branches = [
+      { id: 'b1', code: 'MCT', name: 'فرع مسقط', location: 'مسقط', isActive: true, createdAt: '2026-01-01T00:00:00.000Z' },
+      { id: 'b2', code: 'SLL', name: 'فرع صلالة', location: 'صلالة', isActive: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const products = [
+      { id: 'p1', sku: 'SH-1', name: 'حذاء رياضي', category: 'رياضي', unit: 'زوج', taxRuleId: 't1', sellPriceOMR: '20.000', isActive: true, createdAt: '2026-01-01T00:00:00.000Z' },
+      { id: 'p2', sku: 'SH-2', name: 'حذاء رسمي', category: 'رسمي', unit: 'زوج', taxRuleId: 't1', sellPriceOMR: '30.000', isActive: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const parties = [
+      { id: 'c1', branchId: 'b1', partyType: 'customer' as const, name: 'أحمد السالمي', phone: '99112233', balanceOMR: '10.000', createdAt: '2026-01-01T00:00:00.000Z' },
+      { id: 'c2', branchId: 'b2', partyType: 'customer' as const, name: 'سارة البلوشي', phone: '99445566', balanceOMR: '0.000', createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const users = [
+      { uid: 'u1', email: 'u1@test.om', displayName: 'محمد', role: 'cashier' as const, branchId: 'b1', active: true, createdAt: '2026-01-01T00:00:00.000Z' },
+      { uid: 'u2', email: 'u2@test.om', displayName: 'فاطمة', role: 'cashier' as const, branchId: 'b2', active: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const invoices = [
+      {
+        id: 'inv-1',
+        idempotencyKey: 'k1',
+        branchId: 'b1',
+        shiftId: 'sh-1',
+        invoiceNumber: 'INV-001',
+        docType: 'sale' as const,
+        partyId: 'c1',
+        partyName: 'أحمد السالمي',
+        currencyCode: 'OMR',
+        exchangeRateToOMR: '1.000000',
+        taxMode: 'exclusive' as const,
+        subtotalOMR: '40.000',
+        vatAmountOMR: '2.000',
+        totalOMR: '42.000',
+        cogsOMR: '24.000',
+        paymentMethod: 'split' as const,
+        paymentBreakdown: { cashOMR: '22.000', bankOMR: '10.000', creditOMR: '10.000' },
+        status: 'confirmed' as const,
+        syncOrigin: 'online' as const,
+        lines: [
+          {
+            id: 'l1',
+            productId: 'p1',
+            productName: 'حذاء رياضي',
+            quantity: '2.000',
+            unitPriceOMR: '20.000',
+            taxRuleId: 't1',
+            taxRatePercent: '5.000',
+            taxType: 'standard' as const,
+            netOMR: '40.000',
+            vatOMR: '2.000',
+            totalOMR: '42.000',
+            fifoCostOMR: '24.000',
+            fifoAllocations: [],
+          },
+        ],
+        createdBy: 'u1',
+        createdAt: '2026-12-10T10:00:00.000Z',
+      },
+      {
+        id: 'inv-2',
+        idempotencyKey: 'k2',
+        branchId: 'b2',
+        invoiceNumber: 'INV-002',
+        docType: 'sale' as const,
+        partyId: 'c2',
+        partyName: 'سارة البلوشي',
+        currencyCode: 'OMR',
+        exchangeRateToOMR: '1.000000',
+        taxMode: 'exclusive' as const,
+        shippingFeeOMR: '2.000',
+        subtotalOMR: '30.000',
+        vatAmountOMR: '1.500',
+        totalOMR: '31.500',
+        cogsOMR: '18.000',
+        paymentMethod: 'bank' as const,
+        status: 'confirmed' as const,
+        syncOrigin: 'online' as const,
+        lines: [
+          {
+            id: 'l2',
+            productId: 'p2',
+            productName: 'حذاء رسمي',
+            quantity: '1.000',
+            unitPriceOMR: '30.000',
+            taxRuleId: 't1',
+            taxRatePercent: '5.000',
+            taxType: 'standard' as const,
+            netOMR: '30.000',
+            vatOMR: '1.500',
+            totalOMR: '31.500',
+            fifoCostOMR: '18.000',
+            fifoAllocations: [],
+          },
+        ],
+        createdBy: 'u2',
+        createdAt: '2026-12-11T12:00:00.000Z',
+      },
+    ];
+    const journalEntries = [
+      {
+        id: 'je-pay-1',
+        entryNumber: 'JE-100',
+        branchId: 'b1',
+        entryDate: '2026-12-12',
+        description: 'تحصيل من أحمد السالمي',
+        sourceType: 'payment' as const,
+        sourceDocId: 'c1',
+        status: 'posted' as const,
+        totalDebitOMR: '5.000',
+        totalCreditOMR: '5.000',
+        lines: [
+          { id: 'jl1', accountId: 'acc-cash', accountCode: '1010', accountName: 'الصندوق', debitOMR: '5.000', creditOMR: '0.000' },
+          { id: 'jl2', accountId: 'acc-ar', accountCode: '1100', accountName: 'ذمم العملاء', debitOMR: '0.000', creditOMR: '5.000' },
+        ],
+        createdBy: 'u1',
+        createdAt: '2026-12-12T09:00:00.000Z',
+      },
+    ];
+    const expenses = [
+      {
+        id: 'exp-1',
+        idempotencyKey: 'ek1',
+        branchId: 'b1',
+        treasuryId: 'tr-1',
+        expenseAccountId: 'acc-exp',
+        amountNetOMR: '10.000',
+        vatAmountOMR: '0.000',
+        totalOMR: '10.000',
+        description: 'كهرباء',
+        createdBy: 'u1',
+        createdAt: '2026-12-10T15:00:00.000Z',
+      },
+    ];
+    const branchTransfers = [
+      {
+        id: 'trf-1',
+        transferNumber: 'TR-1',
+        fromBranchId: 'b1',
+        toBranchId: 'b2',
+        productId: 'p1',
+        quantity: '1.000',
+        totalCostOMR: '12.000',
+        allocations: [],
+        status: 'completed' as const,
+        createdBy: 'u1',
+        createdAt: '2026-12-11T08:00:00.000Z',
+      },
+    ];
+    const registerShifts = [
+      {
+        id: 'sh-1',
+        branchId: 'b1',
+        registerName: 'POS 1',
+        cashierId: 'u1',
+        cashierName: 'محمد',
+        openedAt: '2026-12-10T08:00:00.000Z',
+        openingCashOMR: '50.000',
+        expectedCashOMR: '67.000',
+        totalSalesOMR: '22.000',
+        totalReturnsOMR: '0.000',
+        totalWithdrawnOMR: '5.000',
+        cashWithdrawals: [
+          { id: 'w1', amountOMR: '5.000', reason: 'مصروف عاجل', withdrawnBy: 'u1', withdrawnByName: 'محمد', createdAt: '2026-12-10T13:00:00.000Z' },
+        ],
+        salesCount: 1,
+        status: 'open' as const,
+      },
+    ];
+    const filters = { branchId: 'all' as const, groupByPeriod: 'day' as const };
+
+    const r1 = buildCustomerPaymentsReport({ invoices, journalEntries, branches, parties, filters });
+    expect(r1.rows).toHaveLength(3);
+    expect(r1.totalsRow?.dueOMR).toBe('5.000');
+
+    const r2 = buildSalesByBranchReport({ invoices, branches, filters });
+    expect(r2.rows).toHaveLength(2);
+    expect(r2.totalsRow?.netSalesOMR).toBe('70.000');
+
+    const r3 = buildSalesByCategoryReport({ invoices, products, filters });
+    expect(r3.rows.map((r) => r.category)).toContain('رياضي');
+    expect(r3.totalsRow?.profitOMR).toBe('28.000');
+
+    const r4 = buildSalesByInvoiceReport({ invoices, branches, parties, users, filters });
+    expect(r4.rows).toHaveLength(2);
+    expect(r4.rows.find((r) => r.invoiceNumber === 'INV-001')?.status).toBe('مدفوعة جزئياً');
+    expect(r4.rows.find((r) => r.invoiceNumber === 'INV-002')?.status).toBe('مدفوعة بالكامل');
+
+    const r5 = buildSalesByEmployeeReport({ invoices, branches, users, filters });
+    expect(r5.rows).toHaveLength(2);
+    expect(r5.totalsRow?.netSalesOMR).toBe('70.000');
+
+    const r6 = buildSalesByPaymentStatusReport({ invoices, filters });
+    expect(r6.rows.find((r) => r.status === 'مدفوعة جزئياً')?.invoiceCount).toBe(1);
+    expect(r6.rows.find((r) => r.status === 'مدفوعة بالكامل')?.invoiceCount).toBe(1);
+
+    const r7 = buildSalesByCustomerReport({ invoices, parties, filters });
+    expect(r7.rows).toHaveLength(2);
+    expect(r7.totalsRow?.profitOMR).toBe('28.000');
+
+    const r8 = buildSalesByChannelReport({ invoices, filters });
+    expect(r8.rows.map((r) => r.channel)).toEqual(expect.arrayContaining(['نقطة البيع (POS)', 'مبيعات بشحن وتوصيل']));
+
+    const r9 = buildCustomerTransactionsReport({ invoices, journalEntries, branches, parties, users, filters });
+    expect(r9.rows).toHaveLength(3);
+
+    const r10 = buildTransactionsByBranchReport({ invoices, expenses, branchTransfers, registerShifts, branches, filters });
+    expect(r10.rows).toHaveLength(2);
+    expect(r10.rows.find((r) => r.branch === 'فرع مسقط')?.withdrawalsOMR).toBe('5.000');
+    expect(r10.rows.find((r) => r.branch === 'فرع مسقط')?.expensesOMR).toBe('10.000');
+
+    const r11 = buildProductsSoldToCustomerReport({ invoices, products, parties, filters });
+    expect(r11.rows).toHaveLength(2);
+
+    const r12 = buildSalesByPeriodReport({ invoices, filters });
+    expect(r12.rows).toHaveLength(2);
+    const chartData = buildSalesByPeriodChartData({ invoices, filters });
+    expect(chartData.periodSeries).toHaveLength(2);
+    expect(chartData.topProducts[0].productName).toBe('حذاء رياضي');
+
+    const r13 = buildSalesByPaymentMethodReport({ invoices, filters });
+    expect(r13.rows.find((r) => r.method === 'نقدي')?.netCollectedOMR).toBe('22.000');
+    expect(r13.rows.find((r) => r.method === 'بطاقة / تحويل بنكي')?.netCollectedOMR).toBe('41.500');
+    expect(r13.rows.find((r) => r.method === 'غير محصّل (متبقي)')?.netCollectedOMR).toBe('10.000');
+  });
+
+  it('builds all 8 warehouse and supplier reports accurately', () => {
+    const branches = [
+      { id: 'b1', code: 'MCT', name: 'فرع مسقط', location: 'مسقط', isActive: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const products = [
+      { id: 'p1', sku: 'SH-1', name: 'حذاء رياضي', category: 'رياضي', unit: 'زوج', taxRuleId: 't1', sellPriceOMR: '25.000', isActive: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const parties = [
+      { id: 's1', branchId: 'b1', partyType: 'supplier' as const, name: 'مورد النخبة', phone: '91112222', taxNumber: 'OM999', balanceOMR: '30.000', createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const users = [
+      { uid: 'u1', email: 'u1@test.om', displayName: 'أحمد', role: 'central_admin' as const, branchId: 'b1', active: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const invoices = [
+      {
+        id: 'pur-1',
+        idempotencyKey: 'pk1',
+        branchId: 'b1',
+        invoiceNumber: 'PUR-001',
+        docType: 'purchase' as const,
+        partyId: 's1',
+        partyName: 'مورد النخبة',
+        currencyCode: 'OMR',
+        exchangeRateToOMR: '1.000000',
+        taxMode: 'exclusive' as const,
+        subtotalOMR: '100.000',
+        vatAmountOMR: '5.000',
+        totalOMR: '105.000',
+        cogsOMR: '0.000',
+        paymentMethod: 'split' as const,
+        paymentBreakdown: { cashOMR: '50.000', bankOMR: '0.000', creditOMR: '55.000' },
+        status: 'confirmed' as const,
+        syncOrigin: 'online' as const,
+        lines: [
+          {
+            id: 'pl1',
+            productId: 'p1',
+            productName: 'حذاء رياضي',
+            color: 'أسود',
+            size: '42',
+            quantity: '10.000',
+            unitPriceOMR: '10.000',
+            taxRuleId: 't1',
+            taxRatePercent: '5.000',
+            taxType: 'standard' as const,
+            netOMR: '100.000',
+            vatOMR: '5.000',
+            totalOMR: '105.000',
+            fifoCostOMR: '0.000',
+            fifoAllocations: [],
+          },
+        ],
+        createdBy: 'u1',
+        createdAt: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        id: 'pret-1',
+        idempotencyKey: 'prk1',
+        branchId: 'b1',
+        invoiceNumber: 'PR-001',
+        docType: 'purchase_return' as const,
+        partyId: 's1',
+        partyName: 'مورد النخبة',
+        currencyCode: 'OMR',
+        exchangeRateToOMR: '1.000000',
+        taxMode: 'exclusive' as const,
+        subtotalOMR: '20.000',
+        vatAmountOMR: '1.000',
+        totalOMR: '21.000',
+        cogsOMR: '0.000',
+        paymentMethod: 'credit' as const,
+        status: 'confirmed' as const,
+        syncOrigin: 'online' as const,
+        lines: [
+          {
+            id: 'prl1',
+            productId: 'p1',
+            productName: 'حذاء رياضي',
+            quantity: '2.000',
+            unitPriceOMR: '10.000',
+            taxRuleId: 't1',
+            taxRatePercent: '5.000',
+            taxType: 'standard' as const,
+            netOMR: '20.000',
+            vatOMR: '1.000',
+            totalOMR: '21.000',
+            fifoCostOMR: '0.000',
+            fifoAllocations: [],
+          },
+        ],
+        createdBy: 'u1',
+        createdAt: '2026-12-03T10:00:00.000Z',
+      },
+    ];
+    const journalEntries = [
+      {
+        id: 'je-sup-pay',
+        entryNumber: 'JE-201',
+        branchId: 'b1',
+        entryDate: '2026-12-04',
+        description: 'سداد دفعة لمورد النخبة',
+        sourceType: 'payment' as const,
+        sourceDocId: 's1',
+        status: 'posted' as const,
+        totalDebitOMR: '20.000',
+        totalCreditOMR: '20.000',
+        lines: [
+          { id: 'l1', accountId: 'acc-ap', accountCode: '2100', accountName: 'ذمم الموردين', debitOMR: '20.000', creditOMR: '0.000' },
+          { id: 'l2', accountId: 'acc-cash', accountCode: '1010', accountName: 'الصندوق', debitOMR: '0.000', creditOMR: '20.000' },
+        ],
+        createdBy: 'u1',
+        createdAt: '2026-12-04T09:00:00.000Z',
+      },
+    ];
+    const stockReceipts = [
+      {
+        id: 'sr-1',
+        idempotencyKey: 'srk1',
+        voucherNumber: 'SR-001',
+        branchId: 'b1',
+        status: 'delivered' as const,
+        supplierName: 'مورد النخبة',
+        lines: [],
+        totalQty: '5.000',
+        totalCostOMR: '60.000',
+        createdBy: 'u1',
+        createdAt: '2026-12-05T10:00:00.000Z',
+        updatedAt: '2026-12-05T10:00:00.000Z',
+        deliveredAt: '2026-12-05T10:00:00.000Z',
+      },
+    ];
+    const inventoryLayers = [
+      {
+        id: 'ly-1',
+        branchId: 'b1',
+        productId: 'p1',
+        batchNumber: 'B-1',
+        receivedAt: '2026-12-01T10:00:00.000Z',
+        unitCostOMR: '10.000',
+        originalUnitCostOMR: '10.000',
+        initialQty: '10.000',
+        remainingQty: '8.000',
+        sourceType: 'purchase' as const,
+        sourceDocId: 'pur-1',
+        createdAt: '2026-12-01T10:00:00.000Z',
+      },
+      {
+        id: 'ly-2',
+        branchId: 'b1',
+        productId: 'p1',
+        batchNumber: 'B-2',
+        receivedAt: '2026-12-05T10:00:00.000Z',
+        unitCostOMR: '12.000',
+        originalUnitCostOMR: '12.000',
+        initialQty: '5.000',
+        remainingQty: '5.000',
+        sourceType: 'stock_receipt' as const,
+        sourceDocId: 'sr-1',
+        createdAt: '2026-12-05T10:00:00.000Z',
+      },
+    ];
+    const stocktakes = [
+      {
+        id: 'st-1',
+        idempotencyKey: 'stk1',
+        branchId: 'b1',
+        productId: 'p1',
+        productName: 'حذاء رياضي',
+        bookQty: '13.000',
+        countedQty: '12.000',
+        varianceQty: '-1.000',
+        varianceCostOMR: '-10.000',
+        createdBy: 'u1',
+        createdAt: '2026-12-06T12:00:00.000Z',
+      },
+    ];
+    const filters = { branchId: 'all' as const, groupByPeriod: 'day' as const };
+
+    const w1 = buildSupplierTransactionsReport({ invoices, journalEntries, stockReceipts, branches, parties, users, filters });
+    expect(w1.rows).toHaveLength(4);
+
+    const w2 = buildPurchaseInvoicesSummaryReport({ invoices, filters });
+    expect(w2.rows).toHaveLength(2);
+    expect(w2.totalsRow?.netPurchasesOMR).toBe('84.000');
+
+    const w3 = buildReceivablesFromSuppliersReport({ invoices, journalEntries, branches, parties, filters });
+    expect(w3.rows).toHaveLength(3);
+    expect(w3.totalsRow?.debitOMR).toBe('41.000');
+
+    const w4 = buildPayablesToSuppliersReport({ invoices, journalEntries, branches, parties, filters });
+    expect(w4.rows).toHaveLength(3);
+    expect(w4.totalsRow?.dueToSupplierOMR).toBe('14.000');
+
+    const w5 = buildPurchaseInvoiceDetailsReport({ invoices, products, branches, parties, filters });
+    expect(w5.rows).toHaveLength(2);
+    expect(w5.totalsRow?.qty).toBe('8.000');
+
+    const w6 = buildCostPriceChangesReport({ inventoryLayers, products, branches, filters });
+    expect(w6.rows).toHaveLength(2);
+    expect(w6.rows[0].changeOMR).toBe('2.000');
+    expect(w6.rows[0].profitImpact).toBe('انخفاض في الربح');
+
+    const w7 = buildStocktakeSummaryReport({ stocktakes, products, branches, filters });
+    expect(w7.rows).toHaveLength(1);
+    expect(w7.rows[0].resultType).toBe('عجز جرد');
+    expect(w7.totalsRow?.varianceCostOMR).toBe('-10.000');
+
+    const w8 = buildSupplierTransactionsSummaryReport({ invoices, journalEntries, stockReceipts, branches, parties, filters });
+    expect(w8.rows).toHaveLength(1);
+    expect(w8.rows[0].qtyPurchased).toBe('13.000');
+    expect(w8.rows[0].paidOMR).toBe('70.000');
+  });
+
+  it('builds indirect cash flow, account statements, wallet transactions, and ranked expense categories accurately', () => {
+    const accounts = DEFAULT_CHART_OF_ACCOUNTS;
+    const branches = [
+      { id: 'b1', code: 'MCT', name: 'فرع مسقط', location: 'مسقط', isActive: true, createdAt: '2026-01-01T00:00:00.000Z' },
+    ];
+    const entries = [
+      // Prior period capital injection: Dr Cash 1000, Cr Equity 1000
+      {
+        id: 'je-open',
+        entryNumber: 'JE-001',
+        branchId: 'b1',
+        entryDate: '2026-11-15',
+        description: 'رأس مال افتتاحي',
+        sourceType: 'manual' as const,
+        sourceDocId: 'm1',
+        status: 'posted' as const,
+        totalDebitOMR: '1000.000',
+        totalCreditOMR: '1000.000',
+        lines: [
+          { id: 'l1', accountId: 'acc-cash', accountCode: '1010', accountName: 'الصندوق', debitOMR: '1000.000', creditOMR: '0.000' },
+          { id: 'l2', accountId: 'acc-equity', accountCode: '3100', accountName: 'رأس المال', debitOMR: '0.000', creditOMR: '1000.000' },
+        ],
+        createdBy: 'u1',
+        createdAt: '2026-11-15T10:00:00.000Z',
+      },
+      // Period sale: Dr Cash 200, Cr Sales 200
+      {
+        id: 'je-sale',
+        entryNumber: 'JE-002',
+        branchId: 'b1',
+        entryDate: '2026-12-05',
+        description: 'مبيعات نقدية',
+        sourceType: 'sale' as const,
+        sourceDocId: 's1',
+        status: 'posted' as const,
+        totalDebitOMR: '200.000',
+        totalCreditOMR: '200.000',
+        lines: [
+          { id: 'l3', accountId: 'acc-cash', accountCode: '1010', accountName: 'الصندوق', debitOMR: '200.000', creditOMR: '0.000' },
+          { id: 'l4', accountId: 'acc-sales', accountCode: '4100', accountName: 'المبيعات', debitOMR: '0.000', creditOMR: '200.000' },
+        ],
+        createdBy: 'u1',
+        createdAt: '2026-12-05T10:00:00.000Z',
+      },
+      // Period asset purchase: Dr Fixed Asset 300, Cr Bank 300
+      {
+        id: 'je-asset',
+        entryNumber: 'JE-003',
+        branchId: 'b1',
+        entryDate: '2026-12-06',
+        description: 'شراء جهاز كاشير',
+        sourceType: 'manual' as const,
+        sourceDocId: 'a1',
+        status: 'posted' as const,
+        totalDebitOMR: '300.000',
+        totalCreditOMR: '300.000',
+        lines: [
+          { id: 'l5', accountId: 'acc-fixed-asset', accountCode: '1500', accountName: 'الأصول الثابتة', debitOMR: '300.000', creditOMR: '0.000' },
+          { id: 'l6', accountId: 'acc-bank', accountCode: '1020', accountName: 'البنك', debitOMR: '0.000', creditOMR: '300.000' },
+        ],
+        createdBy: 'u1',
+        createdAt: '2026-12-06T10:00:00.000Z',
+      },
+      // Period depreciation: Dr Dep Exp 20, Cr Accum Dep 20
+      {
+        id: 'je-dep',
+        entryNumber: 'JE-004',
+        branchId: 'b1',
+        entryDate: '2026-12-07',
+        description: 'قسط شهري للأصل',
+        sourceType: 'depreciation' as const,
+        sourceDocId: 'd1',
+        status: 'posted' as const,
+        totalDebitOMR: '20.000',
+        totalCreditOMR: '20.000',
+        lines: [
+          { id: 'l7', accountId: 'acc-dep-exp', accountCode: '5220', accountName: 'مصروف الإهلاك', debitOMR: '20.000', creditOMR: '0.000' },
+          { id: 'l8', accountId: 'acc-accum-dep', accountCode: '1590', accountName: 'مجمع الإهلاك', debitOMR: '0.000', creditOMR: '20.000' },
+        ],
+        createdBy: 'u1',
+        createdAt: '2026-12-07T10:00:00.000Z',
+      },
+    ];
+    const filters = { branchId: 'all' as const, dateFrom: '2026-12-01', dateTo: '2026-12-31' };
+
+    const cf = buildCashFlowIndirectReport({ entries, accounts, filters });
+    // Opening cash 1000, Operating +200 (Profit 180 + Dep 20), Investing -300, Closing cash = 900
+    expect(cf.rows.find((r) => r.item === 'صافي التدفق النقدي من الأنشطة التشغيلية')?.amountOMR).toBe('200.000');
+    expect(cf.rows.find((r) => r.item === 'صافي التدفق النقدي من الأنشطة الاستثمارية')?.amountOMR).toBe('-300.000');
+    expect(cf.rows.find((r) => r.item === 'رصيد النقد والبنك أول الفترة')?.amountOMR).toBe('1000.000');
+    expect(cf.rows.find((r) => r.item === 'رصيد النقد والبنك آخر الفترة')?.amountOMR).toBe('900.000');
+
+    const stmtAll = buildAccountStatementsReport({ entries, accounts, branches, filters, selectedAccountId: 'all' });
+    expect(stmtAll.rows.length).toBeGreaterThanOrEqual(5);
+
+    const stmtCash = buildAccountStatementsReport({ entries, accounts, branches, filters, selectedAccountId: 'acc-cash' });
+    expect(stmtCash.totalsRow?.balanceOMR).toBe('1200.000');
+
+    const wallet = buildWalletTransactionsReport({ entries, accounts, branches, filters });
+    expect(wallet.rows).toHaveLength(2);
+    expect(wallet.totalsRow?.runningBalanceOMR).toBe('900.000');
+
+    const expenses = [
+      { id: 'e1', idempotencyKey: 'ek1', branchId: 'b1', treasuryId: 't1', expenseAccountId: 'acc-opex', amountNetOMR: '30.000', vatAmountOMR: '0.000', totalOMR: '30.000', description: 'قرطاسية', createdBy: 'u1', createdAt: '2026-12-02T10:00:00.000Z' },
+      { id: 'e2', idempotencyKey: 'ek2', branchId: 'b1', treasuryId: 't1', expenseAccountId: 'acc-rent', amountNetOMR: '70.000', vatAmountOMR: '0.000', totalOMR: '70.000', description: 'إيجار', createdBy: 'u1', createdAt: '2026-12-03T10:00:00.000Z' },
+    ];
+    const ranked = buildExpenseCategoriesRankedReport({ expenses, accounts, filters });
+    expect(ranked.rows).toHaveLength(2);
+    expect(ranked.rows[0].accountCode).toBe('5210');
+    expect(ranked.rows[0].sharePct).toBe('70.0%');
+    expect(ranked.rows[1].sharePct).toBe('30.0%');
+  });
+
+  it('persists explicit salesChannel, supplierInvoiceRef, and attachment metadata through SyncEngine into Sales and Warehouse reports', async () => {
+    const storage = new InMemoryStorageAdapter();
+    const engine = new SyncEngine(storage, null);
+    let snapshot = buildInitialSeedSnapshot('admin-1');
+    const prod = snapshot.products[0];
+    const branchId = snapshot.branches[0].id;
+    const cashTreasury = snapshot.treasuries.find((t) => t.branchId === branchId && t.treasuryType === 'cash')!;
+
+    // 1. Sale with explicit salesChannel='online'
+    const saleRes = await engine.enqueueAndApplyLocal(snapshot, {
+      idempotencyKey: 'chan-online-1',
+      branchId,
+      userId: 'admin-1',
+      opType: 'create_sale',
+      isOfflineMode: false,
+      payload: {
+        idempotencyKey: 'chan-online-1',
+        branchId,
+        docType: 'sale',
+        currencyCode: 'OMR',
+        taxMode: 'exclusive',
+        paymentMethod: 'cash',
+        treasuryId: cashTreasury.id,
+        salesChannel: 'online',
+        items: [{ productId: prod.id, quantity: '1.000', unitPriceForeignOrOMR: prod.sellPriceOMR }],
+        userId: 'admin-1',
+        timestamp: '2026-12-20T10:00:00.000Z',
+      },
+    });
+    snapshot = saleRes.snapshot;
+
+    const savedSale = snapshot.invoices.find((i) => i.idempotencyKey === 'chan-online-1')!;
+    expect(savedSale.salesChannel).toBe('online');
+
+    const byChannel = buildSalesByChannelReport({
+      invoices: [savedSale],
+      filters: { branchId },
+    });
+    expect(byChannel.rows).toHaveLength(1);
+    expect(byChannel.rows[0].channel).toBe('المتجر الإلكتروني');
+
+    // 2. Credit purchase with supplierInvoiceRef + attachment
+    const samplePdf = 'data:application/pdf;base64,JVBERi0xLjQK';
+    const purRes = await engine.enqueueAndApplyLocal(snapshot, {
+      idempotencyKey: 'pur-ref-1',
+      branchId,
+      userId: 'admin-1',
+      opType: 'create_purchase',
+      isOfflineMode: false,
+      payload: {
+        idempotencyKey: 'pur-ref-1',
+        branchId,
+        docType: 'purchase',
+        partyName: 'مورد الاختبار',
+        partyPhone: '91234567',
+        currencyCode: 'OMR',
+        taxMode: 'exclusive',
+        paymentMethod: 'credit',
+        supplierInvoiceRef: 'SUP-9001',
+        attachmentName: 'inv-9001.pdf',
+        attachmentMimeType: 'application/pdf',
+        attachmentSizeBytes: 512,
+        attachmentDataUrl: samplePdf,
+        items: [{ productId: prod.id, quantity: '5.000', unitPriceForeignOrOMR: '10.000' }],
+        userId: 'admin-1',
+        timestamp: '2026-12-21T10:00:00.000Z',
+      },
+    });
+    snapshot = purRes.snapshot;
+
+    const savedPur = snapshot.invoices.find((i) => i.idempotencyKey === 'pur-ref-1')!;
+    expect(savedPur.supplierInvoiceRef).toBe('SUP-9001');
+    expect(savedPur.attachmentName).toBe('inv-9001.pdf');
+    expect(savedPur.attachmentDataUrl).toBe(samplePdf);
+
+    const supTx = buildSupplierTransactionsReport({
+      invoices: [savedPur],
+      journalEntries: [],
+      stockReceipts: [],
+      branches: snapshot.branches,
+      parties: snapshot.parties,
+      users: snapshot.users ?? [],
+      filters: { branchId },
+    });
+    expect(supTx.rows).toHaveLength(1);
+    expect(String(supTx.rows[0].reference)).toContain('SUP-9001');
+    expect(String(supTx.rows[0].notes)).toContain('مرفق');
+
+    const purDet = buildPurchaseInvoiceDetailsReport({
+      invoices: [savedPur],
+      products: snapshot.products,
+      branches: snapshot.branches,
+      parties: snapshot.parties,
+      filters: { branchId },
+    });
+    expect(purDet.rows).toHaveLength(1);
+    expect(purDet.rows[0].supplierInvoiceRef).toBe('SUP-9001');
+    expect(purDet.rows[0].attachmentStatus).toBe('مرفق');
+  });
+
+  it('scopes visible sales channels strictly by user permissions', async () => {
+    const { getAllowedSalesChannels, DEFAULT_ROLE_PERMISSIONS } = await import('../src/core/permissions.ts');
+    expect(getAllowedSalesChannels(DEFAULT_ROLE_PERMISSIONS.central_admin)).toEqual([
+      'pos',
+      'direct',
+      'delivery',
+      'online',
+      'wholesale',
+      'social',
+    ]);
+    expect(getAllowedSalesChannels(DEFAULT_ROLE_PERMISSIONS.branch_manager)).toHaveLength(6);
+    expect(getAllowedSalesChannels(DEFAULT_ROLE_PERMISSIONS.cashier)).toEqual(['pos', 'direct']);
+    expect(getAllowedSalesChannels(DEFAULT_ROLE_PERMISSIONS.accountant)).toEqual([]);
+    expect(getAllowedSalesChannels(['pos_sell', 'pos_channel_online', 'pos_channel_social'])).toEqual([
+      'online',
+      'social',
+    ]);
+  });
+
+  it('rejects non-positive expenses, zero/negative invoice qty, negative prices, and negative split amounts', async () => {
+    const storage = new InMemoryStorageAdapter();
+    const engine = new SyncEngine(storage, null);
+    const snapshot = buildInitialSeedSnapshot('admin-1');
+    const branchId = snapshot.branches[0].id;
+    const prod = snapshot.products[0];
+    const treasury = snapshot.treasuries.find((t) => t.branchId === branchId && t.treasuryType === 'cash')!;
+    const expenseAcc = snapshot.accounts.find((a) => a.accountType === 'expense')!;
+    const cashBefore = treasury.balanceOMR;
+
+    await expect(
+      engine.enqueueAndApplyLocal(snapshot, {
+        idempotencyKey: 'audit-exp-zero',
+        branchId,
+        userId: 'admin-1',
+        opType: 'create_expense',
+        isOfflineMode: false,
+        payload: {
+          idempotencyKey: 'audit-exp-zero',
+          branchId,
+          treasuryId: treasury.id,
+          expenseAccountId: expenseAcc.id,
+          amountNetOMR: '0.000',
+          description: 'مصروف صفري',
+          userId: 'admin-1',
+          timestamp: '2026-12-22T09:00:00.000Z',
+        },
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      engine.enqueueAndApplyLocal(snapshot, {
+        idempotencyKey: 'audit-exp-neg',
+        branchId,
+        userId: 'admin-1',
+        opType: 'create_expense',
+        isOfflineMode: false,
+        payload: {
+          idempotencyKey: 'audit-exp-neg',
+          branchId,
+          treasuryId: treasury.id,
+          expenseAccountId: expenseAcc.id,
+          amountNetOMR: '-10.000',
+          description: 'مصروف سالب',
+          userId: 'admin-1',
+          timestamp: '2026-12-22T09:01:00.000Z',
+        },
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      engine.enqueueAndApplyLocal(snapshot, {
+        idempotencyKey: 'audit-pur-qty-neg',
+        branchId,
+        userId: 'admin-1',
+        opType: 'create_purchase',
+        isOfflineMode: false,
+        payload: {
+          idempotencyKey: 'audit-pur-qty-neg',
+          branchId,
+          docType: 'purchase',
+          currencyCode: 'OMR',
+          taxMode: 'exclusive',
+          paymentMethod: 'cash',
+          items: [{ productId: prod.id, quantity: '-2.000', unitPriceForeignOrOMR: '5.000' }],
+          userId: 'admin-1',
+          timestamp: '2026-12-22T09:02:00.000Z',
+        },
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      engine.enqueueAndApplyLocal(snapshot, {
+        idempotencyKey: 'audit-pur-price-neg',
+        branchId,
+        userId: 'admin-1',
+        opType: 'create_purchase',
+        isOfflineMode: false,
+        payload: {
+          idempotencyKey: 'audit-pur-price-neg',
+          branchId,
+          docType: 'purchase',
+          currencyCode: 'OMR',
+          taxMode: 'exclusive',
+          paymentMethod: 'cash',
+          items: [{ productId: prod.id, quantity: '2.000', unitPriceForeignOrOMR: '-5.000' }],
+          userId: 'admin-1',
+          timestamp: '2026-12-22T09:03:00.000Z',
+        },
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      engine.enqueueAndApplyLocal(snapshot, {
+        idempotencyKey: 'audit-pur-split-neg',
+        branchId,
+        userId: 'admin-1',
+        opType: 'create_purchase',
+        isOfflineMode: false,
+        payload: {
+          idempotencyKey: 'audit-pur-split-neg',
+          branchId,
+          docType: 'purchase',
+          currencyCode: 'OMR',
+          taxMode: 'exclusive',
+          paymentMethod: 'split',
+          paymentBreakdown: { cashOMR: '15.000', bankOMR: '-5.000', creditOMR: '0.000' },
+          items: [{ productId: prod.id, quantity: '2.000', unitPriceForeignOrOMR: '5.000' }],
+          userId: 'admin-1',
+          timestamp: '2026-12-22T09:04:00.000Z',
+        },
+      }),
+    ).rejects.toThrow();
+
+    expect(
+      snapshot.treasuries.find((t) => t.id === treasury.id)!.balanceOMR,
+    ).toBe(cashBefore);
+  });
+
+  it('tracks previousProductIds on edit_invoice when a product line is removed', async () => {
+    const storage = new InMemoryStorageAdapter();
+    const engine = new SyncEngine(storage, null);
+    let snapshot = buildInitialSeedSnapshot('admin-1');
+    const branchId = 'branch-muscat';
+    const prodA = snapshot.products.find((p) => p.id === 'prod-shoe-classic')!;
+    const prodB = snapshot.products.find((p) => p.id === 'prod-shoe-med')!;
+
+    const saleRes = await engine.enqueueAndApplyLocal(snapshot, {
+      idempotencyKey: 'audit-ed-sale-1',
+      branchId,
+      userId: 'admin-1',
+      opType: 'create_sale',
+      isOfflineMode: false,
+      allowOutOfStockSale: true,
+      payload: {
+        idempotencyKey: 'audit-ed-sale-1',
+        branchId,
+        docType: 'sale',
+        currencyCode: 'OMR',
+        taxMode: 'exclusive',
+        paymentMethod: 'cash',
+        items: [
+          { productId: prodA.id, color: 'أسود', size: '42', quantity: '1.000' },
+          { productId: prodB.id, color: 'أسود', size: '41', quantity: '1.000' },
+        ],
+        userId: 'admin-1',
+        timestamp: '2026-12-22T10:00:00.000Z',
+      },
+    });
+    snapshot = saleRes.snapshot;
+    const inv = snapshot.invoices.find((i) => i.idempotencyKey === 'audit-ed-sale-1')!;
+
+    const editRes = await engine.enqueueAndApplyLocal(snapshot, {
+      idempotencyKey: 'audit-ed-mod-1',
+      branchId,
+      userId: 'admin-1',
+      opType: 'edit_invoice',
+      isOfflineMode: false,
+      allowOutOfStockSale: true,
+      payload: {
+        idempotencyKey: 'audit-ed-mod-1',
+        invoiceId: inv.id,
+        branchId,
+        currencyCode: 'OMR',
+        taxMode: 'exclusive',
+        paymentMethod: 'cash',
+        items: [{ productId: prodA.id, color: 'أسود', size: '42', quantity: '1.000' }],
+        userId: 'admin-1',
+        timestamp: '2026-12-22T10:05:00.000Z',
+      },
+    });
+
+    const editPayload = editRes.queueItem.payload as { previousProductIds?: string[] };
+    expect(editPayload.previousProductIds).toContain(prodA.id);
+    expect(editPayload.previousProductIds).toContain(prodB.id);
+    expect(computeFinancialStatements(editRes.snapshot.journalEntries, editRes.snapshot.accounts).trialBalance.isBalanced).toBe(true);
+  });
+
+  it('keeps firebase-blueprint.json limits aligned with firestore.rules', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const bpRaw = fs.readFileSync(path.resolve('firebase-blueprint.json'), 'utf8');
+    const bp = JSON.parse(bpRaw);
+    const rulesRaw = fs.readFileSync(path.resolve('firestore.rules'), 'utf8');
+
+    expect(bp.entities.Product.properties.colors.maxItems).toBe(30);
+    expect(bp.entities.Product.properties.variantBarcodes.maxItems).toBe(250);
+    expect(bp.entities.Invoice.properties.paymentBreakdown.required).toEqual([
+      'cashOMR',
+      'bankOMR',
+      'creditOMR',
+    ]);
+    expect(bp.entities.Expense.properties.attachmentMimeType.enum).toEqual([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/pdf',
+    ]);
+    expect(rulesRaw).toContain("'paymentBreakdown'");
+    expect(rulesRaw).toContain("hasPermissionInProfile('pos_edit_invoice')");
+    expect(rulesRaw).toContain("hasPermissionInProfile('accounting_manage')");
+  });
 });
-
-

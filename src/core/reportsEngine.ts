@@ -42,7 +42,32 @@ export type ReportType =
   | 'fixed_assets'
   | 'gift_cards'
   | 'employee_commissions'
-  | 'employee_commission_detail';
+  | 'employee_commission_detail'
+  | 'customer_payments'
+  | 'sales_by_branch'
+  | 'sales_by_category'
+  | 'sales_by_invoice'
+  | 'sales_by_employee'
+  | 'sales_by_payment_status'
+  | 'sales_by_customer'
+  | 'sales_by_channel'
+  | 'customer_transactions'
+  | 'transactions_by_branch'
+  | 'products_sold_to_customer'
+  | 'sales_by_period'
+  | 'sales_by_payment_method'
+  | 'supplier_transactions'
+  | 'purchase_invoices_summary'
+  | 'receivables_from_suppliers'
+  | 'payables_to_suppliers'
+  | 'purchase_invoice_details'
+  | 'cost_price_changes'
+  | 'stocktake_summary'
+  | 'supplier_transactions_summary'
+  | 'cash_flow_indirect'
+  | 'account_statements'
+  | 'wallet_transactions'
+  | 'expense_categories_ranked';
 
 export interface ReportFilterOptions {
   dateFrom?: string; // YYYY-MM-DD
@@ -2167,3 +2192,45 @@ export function buildFixedAssetsReport(params: {
     ],
   };
 }
+
+export {
+  buildCustomerPaymentsReport,
+  buildCustomerTransactionsReport,
+  buildProductsSoldToCustomerReport,
+  buildSalesByBranchReport,
+  buildSalesByCategoryReport,
+  buildSalesByChannelReport,
+  buildSalesByCustomerReport,
+  buildSalesByEmployeeReport,
+  buildSalesByInvoiceReport,
+  buildSalesByPaymentMethodReport,
+  buildSalesByPaymentStatusReport,
+  buildSalesByPeriodChartData,
+  buildSalesByPeriodReport,
+  buildTransactionsByBranchReport,
+  getInvoiceChannelLabel,
+  getInvoicePaymentStatusLabel,
+  type SalesPeriodChartPoint,
+  type SalesTopProductChartPoint,
+} from './salesReportsExtended.ts';
+
+export {
+  buildCostPriceChangesReport,
+  buildPayablesToSuppliersReport,
+  buildPurchaseInvoiceDetailsReport,
+  buildPurchaseInvoicesSummaryReport,
+  buildReceivablesFromSuppliersReport,
+  buildStocktakeSummaryReport,
+  buildSupplierTransactionsReport,
+  buildSupplierTransactionsSummaryReport,
+} from './warehouseReports.ts';
+
+export {
+  buildAccountStatementsReport,
+  buildCashFlowIndirectReport,
+  buildExpenseCategoriesRankedReport,
+  buildWalletTransactionsReport,
+} from './financeReports.ts';
+
+
+

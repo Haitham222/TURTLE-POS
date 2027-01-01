@@ -86,7 +86,8 @@ service cloud.firestore {
     }
 
     function hasPermissionInProfile(perm) {
-      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         getUserProfile().active == true &&
         ('permissions' in getUserProfile()) &&
         getUserProfile().permissions is list &&
@@ -277,7 +278,7 @@ service cloud.firestore {
 
     function isValidInvoice(data, invoiceId) {
       return data.keys().hasAll(['id', 'idempotencyKey', 'branchId', 'invoiceNumber', 'docType', 'currencyCode', 'exchangeRateToOMR', 'taxMode', 'subtotalOMR', 'vatAmountOMR', 'totalOMR', 'cogsOMR', 'paymentMethod', 'status', 'createdBy', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'idempotencyKey', 'branchId', 'shiftId', 'invoiceNumber', 'docType', 'originalInvoiceId', 'partyId', 'partyName', 'partyPhone', 'currencyCode', 'exchangeRateToOMR', 'taxMode', 'appliedRewardId', 'rewardDiscountOMR', 'earnedRewardId', 'earnedRewardOMR', 'appliedGiftCardId', 'appliedGiftCardCode', 'giftCardDiscountOMR', 'subtotalOMR', 'vatAmountOMR', 'totalOMR', 'totalForeign', 'cogsOMR', 'paymentMethod', 'treasuryId', 'shippingFeeOMR', 'shippingPaymentMethod', 'shippingTreasuryId', 'notes', 'customTitle', 'status', 'syncOrigin', 'createdBy', 'createdAt', 'updatedAt', 'editCount', 'lastEditKey']) &&
+        data.keys().hasOnly(['id', 'idempotencyKey', 'branchId', 'shiftId', 'invoiceNumber', 'docType', 'originalInvoiceId', 'partyId', 'partyName', 'partyPhone', 'currencyCode', 'exchangeRateToOMR', 'taxMode', 'appliedRewardId', 'rewardDiscountOMR', 'earnedRewardId', 'earnedRewardOMR', 'appliedGiftCardId', 'appliedGiftCardCode', 'giftCardDiscountOMR', 'subtotalOMR', 'vatAmountOMR', 'totalOMR', 'totalForeign', 'cogsOMR', 'paymentMethod', 'paymentBreakdown', 'treasuryId', 'shippingFeeOMR', 'shippingPaymentMethod', 'shippingTreasuryId', 'salesChannel', 'supplierInvoiceRef', 'attachmentName', 'attachmentMimeType', 'attachmentSizeBytes', 'attachmentDataUrl', 'notes', 'customTitle', 'status', 'syncOrigin', 'createdBy', 'createdAt', 'updatedAt', 'editCount', 'lastEditKey']) &&
         data.id == invoiceId &&
         data.idempotencyKey is string && data.idempotencyKey.size() <= 80 &&
         isValidId(data.branchId) &&
@@ -304,10 +305,24 @@ service cloud.firestore {
         (!('totalForeign' in data) || isOMRString(data.totalForeign)) &&
         isOMRString(data.cogsOMR) &&
         data.paymentMethod in ['cash', 'bank', 'credit', 'split'] &&
+        (!('paymentBreakdown' in data) || (
+          data.paymentBreakdown is map &&
+          data.paymentBreakdown.keys().hasAll(['cashOMR', 'bankOMR', 'creditOMR']) &&
+          data.paymentBreakdown.keys().hasOnly(['cashOMR', 'bankOMR', 'creditOMR']) &&
+          isOMRString(data.paymentBreakdown.cashOMR) &&
+          isOMRString(data.paymentBreakdown.bankOMR) &&
+          isOMRString(data.paymentBreakdown.creditOMR)
+        )) &&
         (!('treasuryId' in data) || isValidId(data.treasuryId)) &&
         (!('shippingFeeOMR' in data) || isOMRString(data.shippingFeeOMR)) &&
         (!('shippingPaymentMethod' in data) || data.shippingPaymentMethod in ['cash', 'bank']) &&
         (!('shippingTreasuryId' in data) || isValidId(data.shippingTreasuryId)) &&
+        (!('salesChannel' in data) || data.salesChannel in ['pos', 'direct', 'delivery', 'online', 'wholesale', 'social']) &&
+        (!('supplierInvoiceRef' in data) || (data.supplierInvoiceRef is string && data.supplierInvoiceRef.size() <= 60)) &&
+        (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 160)) &&
+        (!('attachmentMimeType' in data) || (data.attachmentMimeType is string && data.attachmentMimeType.size() <= 80 && data.attachmentMimeType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])) &&
+        (!('attachmentSizeBytes' in data) || (data.attachmentSizeBytes is int && data.attachmentSizeBytes >= 0 && data.attachmentSizeBytes <= 500000)) &&
+        (!('attachmentDataUrl' in data) || (data.attachmentDataUrl is string && data.attachmentDataUrl.size() <= 660000 && data.attachmentDataUrl.matches('^data:(image/(jpeg|png|webp)|application/pdf);base64,.*'))) &&
         (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
         (!('customTitle' in data) || (data.customTitle is string && data.customTitle.size() <= 120)) &&
         data.status in ['confirmed', 'conflict_adjusted'] &&
@@ -388,7 +403,7 @@ service cloud.firestore {
         (!('attachmentSizeBytes' in data) || (data.attachmentSizeBytes is int && data.attachmentSizeBytes >= 0 && data.attachmentSizeBytes <= 500000)) &&
         (!('attachmentDataUrl' in data) || (data.attachmentDataUrl is string && data.attachmentDataUrl.size() <= 660000 && data.attachmentDataUrl.matches('^data:(image/(jpeg|png|webp)|application/pdf);base64,.*'))) &&
         (!('journalEntryId' in data) || (data.journalEntryId is string && data.journalEntryId.size() <= 64)) &&
-        data.createdBy == request.auth.uid &&
+        (data.createdBy == request.auth.uid || isCentralAdmin()) &&
         data.createdAt is string && data.createdAt.size() <= 40;
     }
 
@@ -802,7 +817,13 @@ service cloud.firestore {
         incoming().invoiceNumber == existing().invoiceNumber &&
         incoming().docType == existing().docType &&
         incoming().createdBy == existing().createdBy &&
-        incoming().createdAt == existing().createdAt;
+        incoming().createdAt == existing().createdAt && (
+          isCentralAdmin() ||
+          hasPermissionInProfile('pos_edit_invoice') ||
+          (existing().status == 'conflict_adjusted' &&
+           incoming().status == 'confirmed' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        );
       allow delete: if isCentralAdmin() && isValidId(invoiceId);
 
       match /lines/{lineId} {
@@ -815,7 +836,8 @@ service cloud.firestore {
           hasBranchAccess(getAfter(/databases/$(database)/documents/invoices/$(invoiceId)).data.branchId);
         allow update: if false;
         allow delete: if isValidId(invoiceId) && isValidId(lineId) &&
-          hasBranchAccess(get(/databases/$(database)/documents/invoices/$(invoiceId)).data.branchId);
+          hasBranchAccess(get(/databases/$(database)/documents/invoices/$(invoiceId)).data.branchId) &&
+          (isCentralAdmin() || hasPermissionInProfile('pos_edit_invoice'));
       }
     }
 
@@ -827,6 +849,7 @@ service cloud.firestore {
         incoming().status == 'posted';
       allow update: if isValidId(entryId) && isValidJournalEntry(incoming(), entryId) &&
         hasBranchAccess(existing().branchId) &&
+        (isCentralAdmin() || hasPermissionInProfile('accounting_manage') || hasPermissionInProfile('pos_edit_invoice')) &&
         existing().status == 'posted' &&
         incoming().status == 'reversed' &&
         incoming().totalDebitOMR == existing().totalDebitOMR &&

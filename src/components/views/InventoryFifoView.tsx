@@ -39,7 +39,8 @@ import {
 import { compressProductImageFileToDataUrl, isSafeImageSrc } from '../../lib/imageUtils.ts';
 import type { Product, StockReceiptVoucher, VariantBarcodeEntry } from '../../core/types.ts';
 import type { ERPStateSnapshot } from '../../offline/indexedDbStore.ts';
-import type { StockReceiptInput, StocktakeInput, TransferInput } from '../../offline/syncEngine.ts';
+import type { SaleOrPurchaseInput, StockReceiptInput, StocktakeInput, TransferInput } from '../../offline/syncEngine.ts';
+import { PurchaseInvoicesPanel } from './PurchaseInvoicesPanel.tsx';
 import { StockReceiptPanel } from './StockReceiptPanel.tsx';
 import { BranchTransferBarcodePanel, StocktakeBarcodePanel } from './StockOperationsBarcodePanels.tsx';
 import { ProductBarcodePrintModal } from './ProductBarcodePrintModal.tsx';
@@ -48,6 +49,7 @@ interface InventoryFifoViewProps {
   snapshot: ERPStateSnapshot;
   activeBranchId: string;
   userId: string;
+  currentEmployeeName?: string;
   isOnline: boolean;
   isCentralAdmin: boolean;
   onTransfer: (payload: TransferInput) => Promise<void>;
@@ -61,6 +63,7 @@ interface InventoryFifoViewProps {
   onSaveStockReceiptDraft: (voucher: StockReceiptVoucher) => Promise<void>;
   onDeleteStockReceiptDraft: (voucherId: string) => Promise<void>;
   onDeliverStockReceipt: (payload: StockReceiptInput) => Promise<void>;
+  onSubmitPurchaseInvoice?: (payload: SaleOrPurchaseInput) => Promise<void>;
 }
 
 const PRESET_COLORS = ['أسود', 'بني', 'بني داكن', 'أبيض', 'كحلي', 'رمادي', 'بيج', 'عنابي', 'عسلي', 'زيتوني'];
@@ -71,6 +74,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
   snapshot,
   activeBranchId,
   userId,
+  currentEmployeeName,
   isOnline,
   isCentralAdmin,
   onTransfer,
@@ -84,8 +88,9 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
   onSaveStockReceiptDraft,
   onDeleteStockReceiptDraft,
   onDeliverStockReceipt,
+  onSubmitPurchaseInvoice,
 }) => {
-  const [subTab, setSubTab] = useState<'catalog' | 'stock_in' | 'add' | 'operations' | 'layers'>('catalog');
+  const [subTab, setSubTab] = useState<'catalog' | 'purchases' | 'stock_in' | 'add' | 'operations' | 'layers'>('catalog');
   const [catalogQuery, setCatalogQuery] = useState<string>('');
   const [catalogSortOrder, setCatalogSortOrder] = useState<SortOrder>('newest');
   const [catalogPageSize, setCatalogPageSize] = useState<number>(DEFAULT_PRODUCTS_PAGE_SIZE);
@@ -577,6 +582,16 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
           {[
             { id: 'catalog' as const, label: `دليل المنتجات (${snapshot.products.length})` },
             {
+              id: 'purchases' as const,
+              label: `فواتير المشتريات (${
+                snapshot.invoices.filter(
+                  (i) =>
+                    i.branchId === activeBranchId &&
+                    (i.docType === 'purchase' || i.docType === 'purchase_return'),
+                ).length
+              })`,
+            },
+            {
               id: 'stock_in' as const,
               label: `سند إضافة بالباركود (${
                 (snapshot.stockReceipts ?? []).filter(
@@ -601,6 +616,18 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Sub-Tab: Supplier Purchase Invoices & Returns with Attachments */}
+      {subTab === 'purchases' && onSubmitPurchaseInvoice && (
+        <PurchaseInvoicesPanel
+          snapshot={snapshot}
+          activeBranchId={activeBranchId}
+          userId={userId}
+          currentEmployeeName={currentEmployeeName}
+          canManage={isCentralAdmin}
+          onSubmitPurchaseInvoice={onSubmitPurchaseInvoice}
+        />
+      )}
 
       {/* Sub-Tab: Barcode Counting Stock-In Voucher & Drafts */}
       {subTab === 'stock_in' && (

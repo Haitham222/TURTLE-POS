@@ -49,6 +49,7 @@ import {
   filterInvoicesForReturn,
   findExactReturnInvoiceMatch,
 } from '../../core/returnSelection.ts';
+import { SALES_CHANNEL_META } from '../../core/permissions.ts';
 import { calculateLineVAT, resolveProductPriceForTaxMode } from '../../core/vatEngine.ts';
 import type {
   Branch,
@@ -58,6 +59,7 @@ import type {
   Party,
   PaymentMethod,
   RegisterShift,
+  SalesChannel,
   SplitPaymentBreakdown,
   TaxMode,
 } from '../../core/types.ts';
@@ -89,6 +91,7 @@ interface PosInvoicesViewProps {
   canDeleteInvoice?: boolean;
   canSellOutOfStock?: boolean;
   canRedeemGiftCards?: boolean;
+  allowedSalesChannels?: SalesChannel[];
   initialInvoiceSearch?: { query: string; nonce: number; openReceipt?: boolean } | null;
   onSubmitOperation: (
     opType: 'create_sale' | 'create_purchase' | 'create_return' | 'edit_invoice' | 'delete_invoice',
@@ -133,6 +136,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
   canDeleteInvoice = false,
   canSellOutOfStock = false,
   canRedeemGiftCards = true,
+  allowedSalesChannels,
   initialInvoiceSearch = null,
   onSubmitOperation,
   onSaveCustomer,
@@ -181,6 +185,14 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
   const [returnLineQuantities, setReturnLineQuantities] = useState<Record<number, string>>({});
   const [invoiceNotes, setInvoiceNotes] = useState<string>('');
   const [invoiceCustomTitle, setInvoiceCustomTitle] = useState<string>('');
+  const [salesChannel, setSalesChannel] = useState<SalesChannel | ''>('');
+  const permittedSalesChannels = useMemo(
+    () =>
+      allowedSalesChannels === undefined
+        ? SALES_CHANNEL_META.map((m) => m.channel)
+        : SALES_CHANNEL_META.filter((m) => allowedSalesChannels.includes(m.channel)).map((m) => m.channel),
+    [allowedSalesChannels],
+  );
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const [deletingInvoice, setDeletingInvoice] = useState<Invoice | null>(null);
   const [showBrandingModal, setShowBrandingModal] = useState<boolean>(false);
@@ -1008,6 +1020,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
     setShippingTreasuryId(inv.shippingTreasuryId ?? '');
     setInvoiceNotes(inv.notes ?? '');
     setInvoiceCustomTitle(inv.customTitle ?? '');
+    setSalesChannel(inv.salesChannel ?? (inv.shiftId ? 'pos' : d(inv.shippingFeeOMR ?? '0').gt(0) ? 'delivery' : 'direct'));
     setLines(
       inv.lines.map((l) => ({
         productId: l.productId,
@@ -1032,6 +1045,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
     setEditingInvoice(null);
     setInvoiceNotes('');
     setInvoiceCustomTitle('');
+    setSalesChannel('');
     setPartyId('');
     setCustomerNameInput('');
     setCustomerPhoneInput('');
@@ -1192,6 +1206,10 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
           shippingTreasuryId: normalizedShippingFeeOMR ? resolvedShippingTreasury?.id : undefined,
           notes: invoiceNotes.trim() || undefined,
           customTitle: invoiceCustomTitle.trim() || undefined,
+          salesChannel:
+            salesChannel && permittedSalesChannels.includes(salesChannel)
+              ? salesChannel
+              : editingInvoice.salesChannel ?? (permittedSalesChannels.length === 1 ? permittedSalesChannels[0] : undefined),
           items: lines,
           userId,
           performedByName: currentEmployeeName || undefined,
@@ -1203,6 +1221,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
         setEditingInvoice(null);
         setInvoiceNotes('');
         setInvoiceCustomTitle('');
+        setSalesChannel('');
         setShippingFeeInput('');
         setShippingPaymentMethod('cash');
         setShippingTreasuryId('');
@@ -1260,6 +1279,20 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
         shippingTreasuryId: docType === 'sale' && normalizedShippingFeeOMR ? resolvedShippingTreasury?.id : undefined,
         notes: invoiceNotes.trim() || undefined,
         customTitle: invoiceCustomTitle.trim() || undefined,
+        salesChannel:
+          docType === 'sale' || docType === 'sale_return'
+            ? salesChannel && permittedSalesChannels.includes(salesChannel)
+              ? salesChannel
+              : permittedSalesChannels.length === 1
+              ? permittedSalesChannels[0]
+              : permittedSalesChannels.length > 0
+              ? openShift && permittedSalesChannels.includes('pos')
+                ? 'pos'
+                : normalizedShippingFeeOMR && permittedSalesChannels.includes('delivery')
+                ? 'delivery'
+                : permittedSalesChannels[0]
+              : undefined
+            : undefined,
         items: lines,
         userId,
         performedByName: currentEmployeeName || undefined,
@@ -1297,6 +1330,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
       setCashTendered('');
       setInvoiceNotes('');
       setInvoiceCustomTitle('');
+      setSalesChannel('');
       setSelectedRewardId('');
       setSelectedGiftCardId('');
       setGiftCardRedeemInput('');
@@ -2762,7 +2796,51 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
             );
           })()}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div
+            className={`grid grid-cols-1 gap-3 pt-1 ${
+              permittedSalesChannels.length >= 2 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+            }`}
+          >
+            {permittedSalesChannels.length >= 2 && (
+              <div>
+                <label className="block text-[11px] text-slate-500 mb-1">قناة البيع (للتقارير والتحليل)</label>
+                <select
+                  value={
+                    salesChannel && permittedSalesChannels.includes(salesChannel)
+                      ? salesChannel
+                      : editingInvoice?.salesChannel && !permittedSalesChannels.includes(editingInvoice.salesChannel)
+                      ? '__keep__'
+                      : openShift && permittedSalesChannels.includes('pos')
+                      ? 'pos'
+                      : d(shippingFeeInput || '0').gt(0) && permittedSalesChannels.includes('delivery')
+                      ? 'delivery'
+                      : permittedSalesChannels[0]
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '__keep__') {
+                      setSalesChannel(editingInvoice?.salesChannel ?? '');
+                    } else {
+                      setSalesChannel(val as SalesChannel);
+                    }
+                  }}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
+                >
+                  {editingInvoice?.salesChannel && !permittedSalesChannels.includes(editingInvoice.salesChannel) && (
+                    <option value="__keep__">
+                      {SALES_CHANNEL_META.find((m) => m.channel === editingInvoice.salesChannel)?.label ??
+                        editingInvoice.salesChannel}{' '}
+                      (الحالية)
+                    </option>
+                  )}
+                  {SALES_CHANNEL_META.filter((m) => permittedSalesChannels.includes(m.channel)).map((m) => (
+                    <option key={m.channel} value={m.channel}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="block text-[11px] text-slate-500 mb-1">عنوان مخصص للفاتورة (اختياري)</label>
               <input

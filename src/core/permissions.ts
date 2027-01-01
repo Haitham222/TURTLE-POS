@@ -1,4 +1,19 @@
-import type { PermissionKey, UserProfile, UserRole } from './types.ts';
+import type { PermissionKey, SalesChannel, UserProfile, UserRole } from './types.ts';
+
+export interface SalesChannelMeta {
+  channel: SalesChannel;
+  permissionKey: PermissionKey;
+  label: string;
+}
+
+export const SALES_CHANNEL_META: SalesChannelMeta[] = [
+  { channel: 'pos', permissionKey: 'pos_channel_pos', label: 'نقطة البيع (POS)' },
+  { channel: 'direct', permissionKey: 'pos_channel_direct', label: 'مبيعات مباشرة' },
+  { channel: 'delivery', permissionKey: 'pos_channel_delivery', label: 'شحن وتوصيل' },
+  { channel: 'online', permissionKey: 'pos_channel_online', label: 'المتجر الإلكتروني' },
+  { channel: 'wholesale', permissionKey: 'pos_channel_wholesale', label: 'مبيعات جملة' },
+  { channel: 'social', permissionKey: 'pos_channel_social', label: 'وسائل التواصل' },
+];
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   central_admin: 'مدير نظام',
@@ -123,6 +138,42 @@ export const ALL_PERMISSIONS: PermissionMeta[] = [
     key: 'pos_receipt_branding',
     label: 'إعدادات الفاتورة والشعار',
     description: 'تعديل اسم المتجر والشعار والرقم الضريبي وتذييل الإيصال',
+    group: 'pos',
+  },
+  {
+    key: 'pos_channel_pos',
+    label: 'قناة البيع: نقطة البيع (POS)',
+    description: 'إظهار واختيار قناة نقطة البيع (POS) عند إصدار أو تعديل الفواتير',
+    group: 'pos',
+  },
+  {
+    key: 'pos_channel_direct',
+    label: 'قناة البيع: مبيعات مباشرة',
+    description: 'إظهار واختيار قناة المبيعات المباشرة عند إصدار أو تعديل الفواتير',
+    group: 'pos',
+  },
+  {
+    key: 'pos_channel_delivery',
+    label: 'قناة البيع: شحن وتوصيل',
+    description: 'إظهار واختيار قناة الشحن والتوصيل عند إصدار أو تعديل الفواتير',
+    group: 'pos',
+  },
+  {
+    key: 'pos_channel_online',
+    label: 'قناة البيع: المتجر الإلكتروني',
+    description: 'إظهار واختيار قناة المتجر الإلكتروني عند إصدار أو تعديل الفواتير',
+    group: 'pos',
+  },
+  {
+    key: 'pos_channel_wholesale',
+    label: 'قناة البيع: مبيعات جملة',
+    description: 'إظهار واختيار قناة مبيعات الجملة عند إصدار أو تعديل الفواتير',
+    group: 'pos',
+  },
+  {
+    key: 'pos_channel_social',
+    label: 'قناة البيع: وسائل التواصل',
+    description: 'إظهار واختيار قناة وسائل التواصل عند إصدار أو تعديل الفواتير',
     group: 'pos',
   },
 
@@ -359,6 +410,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     'pos_edit_invoice',
     'pos_shifts_manage',
     'pos_receipt_branding',
+    'pos_channel_pos',
+    'pos_channel_direct',
+    'pos_channel_delivery',
+    'pos_channel_online',
+    'pos_channel_wholesale',
+    'pos_channel_social',
     'customers_view',
     'customers_manage',
     'customers_settle',
@@ -408,6 +465,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, PermissionKey[]> = {
     'pos_sell',
     'pos_returns',
     'pos_shifts_manage',
+    'pos_channel_pos',
+    'pos_channel_direct',
     'customers_view',
     'customers_manage',
     'gift_cards_view',
@@ -436,6 +495,10 @@ export function hasPermission(permissions: PermissionKey[], key: PermissionKey):
 
 export function hasAnyPermission(permissions: PermissionKey[], keys: PermissionKey[]): boolean {
   return keys.some((k) => permissions.includes(k));
+}
+
+export function getAllowedSalesChannels(permissions: PermissionKey[]): SalesChannel[] {
+  return SALES_CHANNEL_META.filter((m) => permissions.includes(m.permissionKey)).map((m) => m.channel);
 }
 
 /**

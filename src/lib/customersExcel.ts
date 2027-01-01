@@ -332,9 +332,19 @@ export function parseCustomersSheetMatrix(
   return { sheetName, validRows, errors };
 }
 
+const MAX_CUSTOMERS_EXCEL_BYTES = 5 * 1024 * 1024;
+const MAX_CUSTOMERS_EXCEL_ROWS = 10_000;
+
 export async function parseCustomersExcelFile(file: File): Promise<ParseCustomersExcelResult> {
+  if (file.size > MAX_CUSTOMERS_EXCEL_BYTES) {
+    return {
+      sheetName: '',
+      validRows: [],
+      errors: [{ rowNumber: 1, message: 'حجم الملف يتجاوز الحد المسموح به (5 ميجابايت).' }],
+    };
+  }
   const buffer = await file.arrayBuffer();
-  const wb = XLSX.read(buffer, { type: 'array', raw: false });
+  const wb = XLSX.read(buffer, { type: 'array', raw: false, sheetRows: MAX_CUSTOMERS_EXCEL_ROWS + 1 });
   const firstSheetName = wb.SheetNames[0];
   if (!firstSheetName) {
     return {
