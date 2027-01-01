@@ -411,7 +411,7 @@ export const MultiPagePdfViewer: React.FC<MultiPagePdfViewerProps> = ({
                       aria-label={`${title} - صفحة ${pageNumber}`}
                     />
                     {!renderedPages[pageNumber] && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-white/85 min-h-[180px] min-w-[260px]">
+                      <div className="absolute inset-0 flex items-center justify-center bg-white/85 min-h-[180px] min-w-0 w-full">
                         <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
                       </div>
                     )}

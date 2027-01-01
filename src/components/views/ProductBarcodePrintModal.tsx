@@ -303,7 +303,7 @@ export const ProductBarcodePrintModal: React.FC<ProductBarcodePrintModalProps> =
       aria-label="الباركود والطباعة على ورق A4"
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xl"
+        className="w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -353,7 +353,7 @@ export const ProductBarcodePrintModal: React.FC<ProductBarcodePrintModalProps> =
 
         {/* Body */}
         {activeTab === 'table' ? (
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto">
             <table className="w-full text-right text-xs">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
                 <tr>
@@ -492,7 +492,7 @@ export const ProductBarcodePrintModal: React.FC<ProductBarcodePrintModalProps> =
                 </div>
 
                 <div className="pt-1 flex flex-wrap items-end gap-3">
-                  <div className="flex-1 min-w-[220px]">
+                  <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]">
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                       تخطيط صفحة A4 (عدد الملصقات في الورقة الواحدة)
                     </label>
@@ -677,7 +677,7 @@ export const ProductBarcodePrintModal: React.FC<ProductBarcodePrintModalProps> =
                 </div>
               </div>
 
-              <div className="max-h-60 overflow-y-auto">
+              <div className="max-h-60 overflow-x-auto overflow-y-auto">
                 <table className="w-full text-right text-xs">
                   <thead className="bg-slate-50/80 text-slate-600 border-b border-slate-200 sticky top-0">
                     <tr>

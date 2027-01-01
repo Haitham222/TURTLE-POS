@@ -1060,8 +1060,8 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
 
       {/* Modal 1: Issue New Gift Card */}
       {showIssueModal && canManageGiftCards && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg max-h-[92dvh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">إصدار بطاقة إهداء جديدة</h3>
@@ -1328,8 +1328,8 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
 
       {/* Modal 2: Card Details, QR & Transactions History */}
       {detailsCard && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-2xl max-h-[92dvh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">
@@ -1351,7 +1351,7 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
             <div className="p-5 space-y-5">
               <div className="flex flex-wrap items-center gap-5 rounded-xl border border-emerald-900/15 bg-gradient-to-br from-[#0E4A39] to-[#06211A] p-5 text-[#F7F1E1]">
                 <QrPreviewBox value={buildGiftCardQrPayload(detailsCard.code)} size={126} />
-                <div className="flex-1 min-w-[200px] space-y-2">
+                <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] space-y-2">
                   <div className="text-[11px] text-[#E3C76A] font-bold">الرصيد المتبقي</div>
                   <div className="text-3xl font-extrabold font-mono-num text-white flex items-center gap-1.5" dir="ltr">
                     {toOMR(detailsCard.balanceOMR)}{' '}
@@ -1373,7 +1373,7 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
                       </span>
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-[11px]">
+                  <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2 pt-1 text-[11px]">
                     <div>
                       <span className="text-[#E3C76A]/90 block">التسجيل</span>
                       <span className="font-mono-num" dir="ltr">{detailsCard.issuedAt.slice(0, 10)}</span>
@@ -1502,8 +1502,8 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
 
       {/* Modal 3: Luxury Gift Card Print / PDF Export with Hide Balance & Phone Toggles */}
       {printCard && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-2xl max-h-[92dvh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">تصدير بطاقة الإهداء PDF / طباعة</h3>
@@ -1555,9 +1555,9 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
               </div>
 
               {/* Live Boutique Card Preview */}
-              <div className="relative rounded-2xl border border-amber-400/70 bg-gradient-to-br from-[#0E4A39] via-[#093327] to-[#06211A] p-6 text-[#F7F1E1] shadow-lg overflow-hidden">
+              <div className="relative rounded-2xl border border-amber-400/70 bg-gradient-to-br from-[#0E4A39] via-[#093327] to-[#06211A] p-4 sm:p-6 text-[#F7F1E1] shadow-lg overflow-hidden">
                 <div className="absolute inset-2.5 rounded-xl border border-amber-400/30 pointer-events-none" />
-                <div className="relative z-10 flex items-center justify-between gap-4 pb-4 border-b border-amber-400/25">
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-amber-400/25">
                   <div className="flex items-center gap-3">
                     {snapshot.companyProfile?.showLogoOnReceipt !== false && (
                       <div className="w-12 h-12 rounded-xl bg-white p-1.5 border border-amber-400/80 flex items-center justify-center shrink-0">
@@ -1583,7 +1583,7 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
                 </div>
 
                 <div className="relative z-10 flex flex-wrap items-center justify-between gap-5 pt-5">
-                  <div className="flex-1 min-w-[210px] space-y-2.5">
+                  <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[210px] space-y-2.5">
                     <div>
                       <div className="text-[10px] font-bold text-[#E3C76A]">مُهداة إلى</div>
                       <div className="text-2xl font-extrabold text-white">{printCard.customerName}</div>
@@ -1672,8 +1672,8 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
 
       {/* Modal 4: Top-Up Balance (Manage Only) */}
       {topUpCard && canManageGiftCards && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md max-h-[92dvh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h3 className="text-sm font-extrabold text-slate-900">
                 إضافة رصيد — <span className="font-mono" dir="ltr">{topUpCard.code}</span>
@@ -1741,8 +1741,8 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
 
       {/* Modal 5: Redeem / Deduct Balance */}
       {redeemCard && canRedeemGiftCards && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md max-h-[92dvh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h3 className="text-sm font-extrabold text-slate-900">
                 خصم رصيد — <span className="font-mono" dir="ltr">{redeemCard.code}</span>
@@ -1819,8 +1819,8 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
 
       {/* Modal 6: Extend Validity (Manage Only) */}
       {extendCard && canManageGiftCards && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md max-h-[92dvh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h3 className="text-sm font-extrabold text-slate-900">
                 تمديد صلاحية — <span className="font-mono" dir="ltr">{extendCard.code}</span>
@@ -1903,8 +1903,8 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
 
       {/* Modal 7: Disable / Re-enable Confirmation */}
       {toggleCard && canManageGiftCards && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md shadow-xl p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-md max-h-[92dvh] overflow-y-auto shadow-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-sm font-extrabold text-slate-900">
               {toggleCard.status === 'disabled' ? 'إعادة تفعيل البطاقة' : 'إيقاف بطاقة الإهداء'}
             </h3>
@@ -1947,8 +1947,8 @@ export const GiftCardsView: React.FC<GiftCardsViewProps> = ({
 
       {/* Modal 8: Delete Confirmation */}
       {deleteCard && canManageGiftCards && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-rose-200 w-full max-w-md shadow-xl p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-2xl border border-rose-200 w-full max-w-md max-h-[92dvh] overflow-y-auto shadow-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-sm font-extrabold text-rose-800">حذف بطاقة الإهداء نهائياً</h3>
             <p className="text-xs text-slate-700">
               سيتم حذف البطاقة <strong className="font-mono" dir="ltr">{deleteCard.code}</strong>{' '}

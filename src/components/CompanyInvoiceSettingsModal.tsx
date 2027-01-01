@@ -102,27 +102,27 @@ export const CompanyInvoiceSettingsModal: React.FC<CompanyInvoiceSettingsModalPr
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-          <div className="flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-slate-700" />
-            <h3 className="text-sm font-bold text-slate-900">تخصيص شعار الشركة وبيانات الفاتورة</h3>
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-2 sm:p-4">
+      <div className="w-full max-w-lg max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Building2 className="w-4 h-4 text-slate-700 shrink-0" />
+            <h3 className="text-sm font-bold text-slate-900 truncate">تخصيص شعار الشركة وبيانات الفاتورة</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
+            className="p-1 text-slate-500 hover:text-slate-900 shrink-0 cursor-pointer"
             aria-label="إغلاق"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 min-h-0 flex-1 overflow-y-auto text-xs">
           {/* Logo Upload Section */}
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-slate-800">شعار الشركة على النظام والفواتير والتقارير</span>
               <label className="inline-flex items-center gap-1.5 text-slate-700 cursor-pointer select-none">
                 <input
@@ -144,7 +144,7 @@ export const CompanyInvoiceSettingsModal: React.FC<CompanyInvoiceSettingsModalPr
                 )}
               </div>
 
-              <div className="flex-1 min-w-[200px] space-y-2">
+              <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] space-y-2">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -189,7 +189,7 @@ export const CompanyInvoiceSettingsModal: React.FC<CompanyInvoiceSettingsModalPr
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
                   <input
                     type="url"
                     value={logoUrlInput}

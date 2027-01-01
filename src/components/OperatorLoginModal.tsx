@@ -123,8 +123,8 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({
   };
 
   const containerClass = fullScreen
-    ? 'min-h-screen w-full bg-slate-900 flex flex-col items-center justify-center p-4 sm:p-6'
-    : 'fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4';
+    ? 'min-h-[100dvh] w-full bg-slate-900 flex flex-col items-center justify-center p-3 sm:p-6'
+    : 'fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4';
 
   const safeLogo =
     companyLogoUrl && isSafeImageSrc(companyLogoUrl) ? companyLogoUrl : DEFAULT_COMPANY_LOGO_URL;
@@ -136,7 +136,7 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({
           <LanguageSwitcher variant="segmented" tone="dark" />
         </div>
       )}
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xl">
+      <div className="w-full max-w-md max-h-[94dvh] flex flex-col rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xl">
         <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Lock className="w-4 h-4 text-slate-700 shrink-0" />
@@ -161,7 +161,7 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 overflow-y-auto min-h-0 flex-1">
           <div className="flex flex-col items-center text-center gap-2 pb-1">
             <div className="w-24 h-24 rounded-xl border border-slate-100 bg-white p-2 shadow-sm flex items-center justify-center overflow-hidden">
               <img
@@ -183,7 +183,7 @@ export const OperatorLoginModal: React.FC<OperatorLoginModalProps> = ({
           </div>
 
           {activeOperator && !isLockedView && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 flex items-center justify-between">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-1">
               <span>
                 {t('الجلسة الحالية:', 'Current session:')}{' '}
                 <strong>{activeOperator.displayName}</strong> (

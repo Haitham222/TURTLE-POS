@@ -102,16 +102,16 @@ export const DeleteInvoiceModal: React.FC<DeleteInvoiceModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-2 sm:p-4"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 bg-rose-50/70">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
+      <div className="w-full max-w-lg max-h-[92dvh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 sm:px-5 py-3.5 bg-rose-50/70 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
               <Trash2 className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-slate-900 truncate">
                 حذف {DOC_TYPE_LABELS[invoice.docType]} — {invoice.invoiceNumber}
               </h3>
               <p className="text-[11px] text-slate-600">
@@ -123,15 +123,15 @@ export const DeleteInvoiceModal: React.FC<DeleteInvoiceModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700 cursor-pointer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700 shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1">
           {/* Summary */}
-          <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center text-xs">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2 sm:gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-center text-xs">
             <div>
               <div className="text-[10px] text-slate-500">الصافي قبل الضريبة</div>
               <div className="mt-0.5 font-mono-num font-bold text-slate-900">{invoice.subtotalOMR} <OmrSymbol /></div>

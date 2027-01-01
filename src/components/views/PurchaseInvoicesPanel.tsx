@@ -1044,16 +1044,16 @@ export const PurchaseInvoicesPanel: React.FC<PurchaseInvoicesPanelProps> = ({
       {/* Safe Attachment Preview Modal */}
       {previewInvoice && isSafeAttachmentSrc(previewInvoice.attachmentDataUrl) && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 sm:p-4"
           onClick={() => setPreviewInvoice(null)}
         >
           <div
-            className="w-full max-w-3xl rounded-xl bg-white shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
+            className="w-full max-w-3xl rounded-xl bg-white shadow-xl overflow-hidden flex flex-col max-h-[92dvh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <div>
-                <h5 className="text-sm font-bold text-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3.5 sm:px-4 py-3 shrink-0">
+              <div className="min-w-0">
+                <h5 className="text-sm font-bold text-slate-900 truncate">
                   مرفق فاتورة {previewInvoice.invoiceNumber}
                 </h5>
                 <p className="text-[11px] text-slate-500">
@@ -1063,7 +1063,7 @@ export const PurchaseInvoicesPanel: React.FC<PurchaseInvoicesPanelProps> = ({
                     : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <a
                   href={previewInvoice.attachmentDataUrl}
                   download={previewInvoice.attachmentName || `${previewInvoice.invoiceNumber}.file`}

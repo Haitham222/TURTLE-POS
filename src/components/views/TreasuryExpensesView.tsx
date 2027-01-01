@@ -547,7 +547,7 @@ export const TreasuryExpensesView: React.FC<TreasuryExpensesViewProps> = ({
             </div>
 
             <div className="flex flex-wrap gap-3 items-end">
-              <div className="flex-1 min-w-[220px]">
+              <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]">
                 <label className="block text-xs text-slate-600 mb-1">البيان</label>
                 <input
                   type="text"
@@ -1045,7 +1045,7 @@ export const TreasuryExpensesView: React.FC<TreasuryExpensesViewProps> = ({
       {/* Party Add / Edit Modal */}
       {partyModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
           onClick={() => setPartyModalOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -1053,9 +1053,9 @@ export const TreasuryExpensesView: React.FC<TreasuryExpensesViewProps> = ({
           <form
             onSubmit={handlePartySubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            className="w-full max-w-md max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
           >
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
               <h4 className="text-sm font-bold text-slate-900">
                 {editingParty
                   ? 'تعديل بيانات الطرف'
@@ -1071,8 +1071,8 @@ export const TreasuryExpensesView: React.FC<TreasuryExpensesViewProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+            <div className="p-4 sm:p-5 space-y-3 text-xs overflow-y-auto min-h-0 flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 mb-1">النوع</label>
                   <select
@@ -1111,7 +1111,7 @@ export const TreasuryExpensesView: React.FC<TreasuryExpensesViewProps> = ({
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 mb-1">رقم الهاتف</label>
                   <input
@@ -1170,13 +1170,13 @@ export const TreasuryExpensesView: React.FC<TreasuryExpensesViewProps> = ({
       {/* Party Delete Confirm Modal */}
       {partyToDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
           onClick={() => setPartyToDelete(null)}
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4"
+            className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <h4 className="text-sm font-bold text-slate-900">تأكيد حذف الطرف</h4>
@@ -1206,14 +1206,14 @@ export const TreasuryExpensesView: React.FC<TreasuryExpensesViewProps> = ({
 
       {previewExpense && previewExpense.attachmentDataUrl && isSafeAttachmentSrc(previewExpense.attachmentDataUrl) && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-2 sm:p-4"
           onClick={() => setPreviewExpense(null)}
           role="dialog"
           aria-modal="true"
           aria-label="معاينة مستند المصروف"
         >
           <div
-            className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
+            className="w-full max-w-4xl max-h-[92dvh] flex flex-col rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3">

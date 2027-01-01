@@ -1519,7 +1519,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                     className="w-36 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-mono-num text-slate-900"
                   />
                 </div>
-                <div className="flex-1 min-w-[200px]">
+                <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px]">
                   <label className="block text-amber-900 font-medium mb-1">
                     سبب السحب (إلزامي)
                   </label>
@@ -2344,7 +2344,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <div className="relative flex-1 min-w-[210px]">
+                <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[210px]">
                   <Search className="w-3.5 h-3.5 text-amber-700/70 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
@@ -2439,7 +2439,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                             checked ? 'text-slate-900' : 'text-slate-400'
                           }`}
                         >
-                          <label className="flex items-center gap-2.5 flex-1 min-w-[200px] cursor-pointer select-none">
+                          <label className="flex items-center gap-2.5 flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] cursor-pointer select-none">
                             <input
                               type="checkbox"
                               checked={checked}
@@ -3071,7 +3071,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative min-w-[230px]">
+            <div className="relative flex-1 sm:flex-initial min-w-0 w-full sm:w-auto sm:min-w-[230px]">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-2.5" />
               <input
                 type="text"
@@ -3295,22 +3295,22 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
       {/* Foreground Customers Browser & Previous Sales/Invoices Modal */}
       {showCustomersModal && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-2 sm:p-4"
           onClick={() => setShowCustomersModal(false)}
         >
           <div
-            className="w-full max-w-5xl h-[85vh] rounded-xl border border-slate-200 bg-white shadow-2xl flex flex-col overflow-hidden"
+            className="w-full max-w-5xl h-[92dvh] sm:h-[85vh] rounded-xl border border-slate-200 bg-white shadow-2xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-labelledby="pos-customers-modal-title"
           >
             {/* Modal Header & Name/Phone Search */}
-            <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white">
-              <div className="flex items-center gap-2.5">
-                <Users className="w-4 h-4 text-slate-700" />
-                <div>
-                  <h3 id="pos-customers-modal-title" className="text-sm font-bold text-slate-900">
+            <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 bg-white shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Users className="w-4 h-4 text-slate-700 shrink-0" />
+                <div className="min-w-0">
+                  <h3 id="pos-customers-modal-title" className="text-sm font-bold text-slate-900 truncate">
                     قائمة العملاء والمبيعات والفواتير السابقة
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -3319,8 +3319,8 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 flex-1 max-w-md justify-end">
-                <div className="relative flex-1 min-w-[210px]">
+              <div className="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:max-w-md justify-end">
+                <div className="relative flex-1 min-w-0 sm:min-w-[210px]">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-2.5" />
                   <input
                     type="text"
@@ -3509,7 +3509,7 @@ export const PosInvoicesView: React.FC<PosInvoicesViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex-1 overflow-y-auto">
+                      <div className="flex-1 min-h-0 overflow-x-auto overflow-y-auto">
                         {custInvoices.length === 0 ? (
                           <div className="p-8 text-center text-xs text-slate-500">
                             لا توجد مبيعات أو فواتير سابقة مسجلة لهذا العميل في هذا الفرع بعد.

@@ -76,13 +76,13 @@ const DeleteConfirmDialog: React.FC<{
   if (!state) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
       onClick={onCancel}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4"
+        className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xl space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -368,7 +368,7 @@ export const TreasuriesManagerPanel: React.FC<TreasuriesManagerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px]">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -525,7 +525,7 @@ export const TreasuriesManagerPanel: React.FC<TreasuriesManagerProps> = ({
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
           onClick={() => setModalOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -533,9 +533,9 @@ export const TreasuriesManagerPanel: React.FC<TreasuriesManagerProps> = ({
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            className="w-full max-w-lg max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
           >
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
               <h4 className="text-sm font-bold text-slate-900">
                 {editing
                   ? 'تعديل بيانات الخزينة / الحساب البنكي'
@@ -552,7 +552,7 @@ export const TreasuriesManagerPanel: React.FC<TreasuriesManagerProps> = ({
               </button>
             </div>
 
-            <div className="p-5 space-y-3.5 text-xs">
+            <div className="p-4 sm:p-5 space-y-3.5 text-xs overflow-y-auto min-h-0 flex-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 mb-1">الفرع</label>
@@ -894,7 +894,7 @@ export const AccountsManagerPanel: React.FC<AccountsManagerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px]">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -1016,7 +1016,7 @@ export const AccountsManagerPanel: React.FC<AccountsManagerProps> = ({
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
           onClick={() => setModalOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -1024,9 +1024,9 @@ export const AccountsManagerPanel: React.FC<AccountsManagerProps> = ({
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            className="w-full max-w-lg max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
           >
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
               <h4 className="text-sm font-bold text-slate-900">
                 {editing ? `تعديل الحساب (${editing.code})` : 'إضافة حساب جديد'}
               </h4>
@@ -1039,7 +1039,7 @@ export const AccountsManagerPanel: React.FC<AccountsManagerProps> = ({
               </button>
             </div>
 
-            <div className="p-5 space-y-3.5 text-xs">
+            <div className="p-4 sm:p-5 space-y-3.5 text-xs overflow-y-auto min-h-0 flex-1">
               {editing?.isSystem && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
                   هذا حساب أساسي للنظام؛ يمكنك تعديل رقم الحساب واسمه فقط، بينما يظل تصنيفه وطبيعته ثابتة لضمان توازن القيود.

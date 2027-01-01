@@ -369,7 +369,7 @@ export const StocktakeBarcodePanel: React.FC<StocktakeBarcodePanelProps> = ({
         className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3"
       >
         <div className="flex flex-wrap items-end gap-2.5">
-          <div className="flex-1 min-w-[220px]">
+          <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]">
             <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 mb-1">
               <Barcode className="w-3.5 h-3.5 text-emerald-700" />
               مسح الباركود بالماسح الضوئي أو الإدخال (يزيد المعدود +1 مع كل مسح)
@@ -662,7 +662,7 @@ export const StocktakeBarcodePanel: React.FC<StocktakeBarcodePanelProps> = ({
           placeholder="ملاحظات الجرد (مثال: جرد مقاسات الموسم / تالف)..."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          className="flex-1 min-w-[200px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
+          className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[200px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
         />
         <button
           type="button"
@@ -1152,7 +1152,7 @@ export const BranchTransferBarcodePanel: React.FC<BranchTransferBarcodePanelProp
         className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3"
       >
         <div className="flex flex-wrap items-end gap-2.5">
-          <div className="flex-1 min-w-[220px]">
+          <div className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px]">
             <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 mb-1">
               <Barcode className="w-3.5 h-3.5 text-emerald-700" />
               مسح الباركود بالماسح الضوئي أو الإدخال (يزيد الكمية المحولة +1 مع كل مسح)

@@ -195,16 +195,16 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
     Boolean(effectiveLogoUrl && isSafeImageSrc(effectiveLogoUrl));
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-slate-50">
-          <h3 className="text-sm font-bold text-slate-900">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-2 sm:p-4">
+      <div className="w-full max-w-md max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-slate-50 shrink-0">
+          <h3 className="text-sm font-bold text-slate-900 truncate">
             الفاتورة الضريبية الحرارية ({baseBranchCur.countryNameAr})
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
+            className="p-1 text-slate-500 hover:text-slate-900 shrink-0 cursor-pointer"
             aria-label="إغلاق"
           >
             <X className="w-4 h-4" />
@@ -214,7 +214,7 @@ export const TaxReceiptModal: React.FC<TaxReceiptModalProps> = ({
         <div
           id="thermal-receipt-printable"
           ref={receiptRef}
-          className="p-5 max-h-[70vh] overflow-y-auto space-y-4 text-xs text-black bg-white"
+          className="p-3.5 sm:p-5 flex-1 min-h-0 overflow-y-auto space-y-4 text-xs text-black bg-white"
         >
           <div className="text-center border-b border-dashed border-black pb-3 space-y-1 text-xs text-black">
             {hasValidLogo && (

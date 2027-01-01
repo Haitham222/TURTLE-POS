@@ -374,7 +374,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
               placeholder="اكتب سبب القيد العكسي للتوثيق الرقابي..."
               value={reversalReason}
               onChange={(e) => setReversalReason(e.target.value)}
-              className="flex-1 min-w-[240px] rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900"
+              className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px] rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-slate-900"
             />
             <button
               type="submit"
@@ -460,6 +460,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                     )}
                   </div>
                 </div>
+                <div className="overflow-x-auto">
                 <table className="w-full text-right text-xs">
                   <thead className="text-slate-500 border-b border-slate-100">
                     <tr>
@@ -482,6 +483,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             ))
           )}
@@ -528,6 +530,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
           {ledgerLines.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-500">لا توجد حركات مسجلة على هذا الحساب بعد.</div>
           ) : (
+            <div className="overflow-x-auto">
             <table className="w-full text-right text-xs">
               <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
@@ -550,6 +553,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
                 ))}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       )}
@@ -580,6 +584,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
               </button>
             </div>
           </div>
+          <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
             <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
               <tr>
@@ -613,6 +618,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({
               </tr>
             </tfoot>
           </table>
+          </div>
         </div>
       )}
 

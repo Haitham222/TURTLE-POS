@@ -4328,9 +4328,10 @@ export default function App() {
               onClick={() => void handleFullSignOut()}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 sm:px-3 min-h-[38px] text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
               title={t('تسجيل الخروج وإغلاق النظام', 'Sign out and lock the system')}
+              aria-label={t('خروج', 'Sign Out')}
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('خروج', 'Sign Out')}</span>
+              <span className="hidden min-[400px]:inline">{t('خروج', 'Sign Out')}</span>
               {authUser?.email && (
                 <span className="hidden md:inline">({authUser.email.split('@')[0]})</span>
               )}

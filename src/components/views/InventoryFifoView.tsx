@@ -986,7 +986,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
             </div>
 
             {showNewVariantBarcodes && previewNewVariantBarcodes.length > 0 && (
-              <div className="max-h-52 overflow-y-auto rounded-lg border border-emerald-200 bg-white">
+              <div className="max-h-52 overflow-x-auto overflow-y-auto rounded-lg border border-emerald-200 bg-white">
                 <table className="w-full text-right text-[11px]">
                   <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                     <tr>
@@ -1909,22 +1909,22 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
       )}
 
       {galleryProduct && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-slate-50">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900">{galleryProduct.name}</h4>
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2 sm:p-4">
+          <div className="w-full max-w-lg max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 bg-slate-50 shrink-0">
+              <div className="min-w-0">
+                <h4 className="text-sm font-bold text-slate-900 truncate">{galleryProduct.name}</h4>
                 <div className="text-[11px] font-mono-num text-slate-500">{galleryProduct.sku}</div>
               </div>
               <button
                 type="button"
                 onClick={() => setGalleryProduct(null)}
-                className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
+                className="p-1 text-slate-500 hover:text-slate-900 shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[70vh] overflow-y-auto">
+            <div className="p-3.5 sm:p-4 grid grid-cols-2 sm:grid-cols-3 gap-3 flex-1 min-h-0 overflow-y-auto">
               {(galleryProduct.images ?? []).map((src, i) => (
                 <div key={i} className="relative rounded-lg border border-slate-200 overflow-hidden aspect-square bg-slate-50">
                   <img src={src} alt={`${galleryProduct.name} ${i + 1}`} className="w-full h-full object-cover" />
@@ -1977,16 +1977,16 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
 
         return (
           <div
-            className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-slate-900/55 flex items-center justify-center p-2 sm:p-4"
             onClick={() => setStockMatrixProduct(null)}
           >
             <div
-              className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xl"
+              className="w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between gap-3 px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">
+              <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
+                <div className="min-w-0">
+                  <h4 className="text-sm font-bold text-slate-900 truncate">
                     المخزون المتوفر حسب المقاس واللون والفروع — {stockMatrixProduct.name}
                   </h4>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
@@ -2076,7 +2076,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
               </div>
 
               {/* Cross-Branch Variant Matrix Table */}
-              <div className="max-h-[58vh] overflow-y-auto overflow-x-auto">
+              <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
                 <table className="w-full text-right text-xs">
                   <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0 z-10">
                     <tr>

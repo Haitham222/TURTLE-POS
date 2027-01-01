@@ -42,8 +42,8 @@ export const PWAInstallButton: React.FC = () => {
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-            <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4">
+            <div className="w-full max-w-sm max-h-[92dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 sm:p-6">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900">
                   {t('تثبيت TURTLE ERP على iPhone / iPad', 'Install TURTLE ERP on iPhone / iPad')}

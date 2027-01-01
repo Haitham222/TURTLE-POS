@@ -665,7 +665,7 @@ export const UsersPermissionsView: React.FC<UsersPermissionsViewProps> = ({
                 value={permSearch}
                 onChange={(e) => setPermSearch(e.target.value)}
                 placeholder="بحث داخل الصلاحيات (باركود، مرتجع، PDF، إهلاك...)..."
-                className="flex-1 min-w-[220px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
+                className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[220px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
               />
               <div className="flex flex-wrap items-center gap-1 p-0.5 bg-slate-200/70 rounded-lg text-[11px]">
                 <button

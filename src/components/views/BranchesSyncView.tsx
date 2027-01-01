@@ -380,7 +380,7 @@ export const BranchesSyncView: React.FC<BranchesSyncViewProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 text-center">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2 sm:gap-3 text-center">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div className="text-[11px] text-slate-500">بانتظار الرفع</div>
               <div className="mt-1 text-lg font-bold font-mono-num text-amber-700">{pendingCount}</div>
@@ -795,13 +795,13 @@ export const BranchesSyncView: React.FC<BranchesSyncViewProps> = ({
 
       {editingBranch && canManageBranches && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="تعديل بيانات الفرع"
         >
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+          <div className="w-full max-w-lg max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-5 py-3.5 shrink-0">
               <h4 className="text-sm font-bold text-slate-900">تعديل بيانات الفرع</h4>
               <button
                 type="button"
@@ -812,7 +812,7 @@ export const BranchesSyncView: React.FC<BranchesSyncViewProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleSaveBranchEdit} className="p-5 space-y-4">
+            <form onSubmit={handleSaveBranchEdit} className="p-4 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1">
               {editError && (
                 <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -941,13 +941,13 @@ export const BranchesSyncView: React.FC<BranchesSyncViewProps> = ({
 
       {deletingBranch && canManageBranches && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="تأكيد حذف الفرع"
         >
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+          <div className="w-full max-w-md max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-5 py-3.5 shrink-0">
               <h4 className="text-sm font-bold text-rose-700">تأكيد حذف الفرع</h4>
               <button
                 type="button"
@@ -958,7 +958,7 @@ export const BranchesSyncView: React.FC<BranchesSyncViewProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 space-y-4">
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1">
               <p className="text-xs text-slate-700 leading-relaxed">
                 هل أنت متأكد من حذف فرع <strong className="text-slate-900">{deletingBranch.name}</strong>{' '}
                 (<span className="font-mono-num">{deletingBranch.code}</span>)؟ سيتم منعه تلقائياً إذا كانت هناك فواتير أو قيود أو مخزون أو موظفون مرتبطون به.
@@ -1146,7 +1146,7 @@ export const BranchesSyncView: React.FC<BranchesSyncViewProps> = ({
                                 value={resolutionNote}
                                 onChange={(e) => setResolutionNote(e.target.value)}
                                 placeholder="ملاحظة معالجة التعارض (مثال: تم توريد الكمية / تسوية الجرد)"
-                                className="flex-1 min-w-[240px] rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-900"
+                                className="flex-1 min-w-0 w-full sm:w-auto sm:min-w-[240px] rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-900"
                               />
                               <button
                                 type="button"

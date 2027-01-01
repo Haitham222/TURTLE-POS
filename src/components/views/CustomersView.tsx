@@ -575,7 +575,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[230px]">
+            <div className="relative flex-1 sm:flex-initial min-w-0 w-full sm:w-auto sm:min-w-[230px]">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-2.5" />
               <input
                 type="text"
@@ -750,18 +750,18 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       {/* Customer Rewards History Modal */}
       {rewardsModalCustomer && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
           onClick={() => setRewardsModalCustomer(null)}
         >
           <div
-            className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-              <div className="flex items-center gap-2">
-                <Gift className="w-4 h-4 text-emerald-700" />
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <Gift className="w-4 h-4 text-emerald-700 shrink-0" />
+                <div className="min-w-0">
+                  <h4 className="text-sm font-bold text-slate-900 truncate">
                     سجل مكافآت العميل: {rewardsModalCustomer.name}
                   </h4>
                   <p className="text-[11px] text-slate-500">كل مكافأة تُستخدم لمرة واحدة فقط وتُخصم من فاتورة مبيعات قادمة</p>
@@ -770,14 +770,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               <button
                 type="button"
                 onClick={() => setRewardsModalCustomer(null)}
-                className="p-1.5 text-slate-500 hover:text-slate-800 cursor-pointer"
+                className="p-1.5 text-slate-500 hover:text-slate-800 shrink-0 cursor-pointer"
                 aria-label="إغلاق"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 max-h-[65vh] overflow-y-auto">
+            <div className="p-3.5 sm:p-5 flex-1 min-h-0 overflow-x-auto overflow-y-auto">
               {activeModalRewards.length === 0 ? (
                 <div className="text-center text-xs text-slate-500 py-6">لا توجد مكافآت مسجلة لهذا العميل بعد.</div>
               ) : (
@@ -824,18 +824,18 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       {/* Import Customers from Excel Modal */}
       {canImportCustomers && importModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
           onClick={() => !importBusy && setImportModalOpen(false)}
         >
           <div
-            className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50">
-              <div className="flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">استيراد العملاء من ملف Excel</h4>
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileSpreadsheet className="w-4 h-4 text-emerald-700 shrink-0" />
+                <div className="min-w-0">
+                  <h4 className="text-sm font-bold text-slate-900 truncate">استيراد العملاء من ملف Excel</h4>
                   <p className="text-[11px] text-slate-500">
                     ارفع ملف Excel (.xlsx أو .xls أو .csv) يحتوي على عمودي «اسم العميل» و«رقم الهاتف» (و«الرقم الضريبي» اختياري)
                   </p>
@@ -845,14 +845,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                 type="button"
                 disabled={importBusy}
                 onClick={() => setImportModalOpen(false)}
-                className="p-1.5 text-slate-500 hover:text-slate-800 cursor-pointer disabled:opacity-40"
+                className="p-1.5 text-slate-500 hover:text-slate-800 shrink-0 cursor-pointer disabled:opacity-40"
                 aria-label="إغلاق"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 max-h-[72vh] overflow-y-auto">
+            <div className="p-3.5 sm:p-5 space-y-4 flex-1 min-h-0 overflow-y-auto">
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-4">
                 <div className="space-y-1">
                   <div className="text-xs font-semibold text-slate-800">
@@ -892,7 +892,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
               {importParsed && (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2 text-center text-xs">
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
                       <div className="font-mono-num text-base font-bold text-emerald-800">
                         {importClassification.newRows.length}
@@ -930,7 +930,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                       <div className="bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-600 border-b border-slate-200">
                         معاينة الصفوف الصالحة ({Math.min(importParsed.validRows.length, 50)} من {importParsed.validRows.length})
                       </div>
-                      <div className="max-h-48 overflow-y-auto">
+                      <div className="max-h-48 overflow-x-auto overflow-y-auto">
                         <table className="w-full text-right text-xs">
                           <thead className="bg-slate-50/70 text-slate-600 border-b border-slate-100">
                             <tr>

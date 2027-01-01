@@ -91,18 +91,18 @@ export const EmployeeRewardModal: React.FC<EmployeeRewardModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
+        className="w-full max-w-3xl max-h-[92dvh] sm:max-h-[88vh] flex flex-col rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
-          <div className="flex items-center gap-2.5">
-            <Award className="w-5 h-5 text-emerald-700" />
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">مكافآت وعمولات مبيعاتي — {employeeName}</h3>
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Award className="w-5 h-5 text-emerald-700 shrink-0" />
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-slate-900 truncate">مكافآت وعمولات مبيعاتي — {employeeName}</h3>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {isEnabled
                   ? `النسبة المعتمدة لك: ${report.ratePercent}% ${report.hasCustomRate ? '(نسبة مخصصة)' : '(النسبة العامة)'}`
@@ -113,14 +113,14 @@ export const EmployeeRewardModal: React.FC<EmployeeRewardModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-500 hover:text-slate-900 cursor-pointer"
+            className="p-1.5 text-slate-500 hover:text-slate-900 shrink-0 cursor-pointer"
             aria-label="إغلاق"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 overflow-y-auto space-y-5">
+        <div className="p-4 sm:p-5 overflow-y-auto min-h-0 flex-1 space-y-5">
           {/* Period Selectors & Export Buttons */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
@@ -184,7 +184,7 @@ export const EmployeeRewardModal: React.FC<EmployeeRewardModalProps> = ({
               <div className="text-2xl font-bold font-mono-num text-emerald-700">
                 {report.monthly.rewardOMR} <OmrSymbol />
               </div>
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-emerald-100 text-[11px]">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2 pt-2 border-t border-emerald-100 text-[11px]">
                 <div>
                   <div className="text-slate-500">المبيعات</div>
                   <div className="font-mono-num font-semibold text-slate-800">{report.monthly.grossSalesOMR}</div>
@@ -224,7 +224,7 @@ export const EmployeeRewardModal: React.FC<EmployeeRewardModalProps> = ({
               <div className="text-2xl font-bold font-mono-num text-slate-900">
                 {report.yearly.rewardOMR} <OmrSymbol />
               </div>
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-[11px]">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-[11px]">
                 <div>
                   <div className="text-slate-500">المبيعات</div>
                   <div className="font-mono-num font-semibold text-slate-800">{report.yearly.grossSalesOMR}</div>
