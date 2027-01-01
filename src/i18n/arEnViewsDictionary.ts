@@ -1616,4 +1616,10 @@ export const AR_TO_EN_VIEWS: Record<string, string> = {
   'لا توجد أصول مضافة حالياً.': 'No assets added yet.',
   'بيان مبسط بجميع الأصول وسعر الشراء والقيمة المتبقية والقسط الشهري والمخصوم والقيمة الحالية':
     'Simplified statement of all assets with purchase price, remaining value, monthly deduction, deducted amount, and current value',
+  'الربح المتوقع:': 'Estimated Profit:',
+  'الشراء:': 'Cost:',
+  'اختياري — يُستخدم لتسهيل احتساب الأرباح وتوريد المخزون':
+    'Optional — used for profit calculation and stock receipt cost defaults',
+  'يرجى إدخال سعر شراء صحيح (صفر أو أكبر).':
+    'Please enter a valid purchase price (zero or greater).',
 };

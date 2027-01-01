@@ -129,6 +129,7 @@ export interface Product {
   variantBarcodes?: VariantBarcodeEntry[]; // باركود مستقل لكل (منتج + لون + مقاس)
   images?: string[]; // صور موديل الحذاء (روابط أو صور محلية مضغوطة)
   taxRuleId: string;
+  purchasePriceOMR?: string; // سعر شراء المنتج الافتراضي (للمساعدة في احتساب الأرباح وتوريد المخزون)
   sellPriceOMR: string; // "0.000"
   sellPriceIncludesTax?: boolean; // true = السعر يشمل الضريبة، false/undefined = الضريبة منفصلة
   minStockAlert?: string; // "5.000"

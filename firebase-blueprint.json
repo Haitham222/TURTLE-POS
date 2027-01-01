@@ -95,6 +95,7 @@
         "variantBarcodes": { "type": "array", "maxItems": 400 },
         "images": { "type": "array", "maxItems": 10 },
         "taxRuleId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "purchasePriceOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
         "sellPriceOMR": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },
         "sellPriceIncludesTax": { "type": "boolean" },
         "minStockAlert": { "type": "string", "pattern": "^[0-9]+\\.[0-9]{3}$" },

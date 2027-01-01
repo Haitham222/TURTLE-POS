@@ -125,6 +125,9 @@ export const StockReceiptPanel: React.FC<StockReceiptPanelProps> = ({
     if (prodLayers.length > 0) {
       return prodLayers[prodLayers.length - 1].unitCostOMR;
     }
+    if (product.purchasePriceOMR && d(product.purchasePriceOMR).gt(0)) {
+      return toOMR(product.purchasePriceOMR);
+    }
     return toOMR(d(product.sellPriceOMR).times('0.60'));
   };
 

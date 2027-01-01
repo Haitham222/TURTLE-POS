@@ -106,6 +106,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
   const [newName, setNewName] = useState<string>('');
   const [newBrand, setNewBrand] = useState<string>('TURTLE');
   const [newUnit, setNewUnit] = useState<string>('زوج');
+  const [newPurchasePrice, setNewPurchasePrice] = useState<string>('');
   const [newPrice, setNewPrice] = useState<string>('18.000');
   const [newPriceIncludesTax, setNewPriceIncludesTax] = useState<boolean>(false);
   const [newMinStock, setNewMinStock] = useState<string>('8.000');
@@ -122,6 +123,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
 
   // Inline editor for existing product images, colors, sizes & variant barcodes
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
+  const [editPurchasePrice, setEditPurchasePrice] = useState<string>('');
   const [editPrice, setEditPrice] = useState<string>('0.000');
   const [editTaxRuleId, setEditTaxRuleId] = useState<string>(snapshot.taxRules[0]?.id ?? 'tax-std-5');
   const [editPriceIncludesTax, setEditPriceIncludesTax] = useState<boolean>(false);
@@ -347,6 +349,20 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
         seedOffset: 560000 + snapshot.products.length * 200,
       });
 
+      let normalizedPurchasePrice: string | undefined;
+      if (newPurchasePrice.trim() !== '') {
+        try {
+          const parsedBuy = d(newPurchasePrice.trim());
+          if (!parsedBuy.isFinite() || parsedBuy.lt(0)) {
+            throw new Error('invalid');
+          }
+          normalizedPurchasePrice = toOMR(parsedBuy);
+        } catch {
+          setProdMsg({ type: 'err', text: 'يرجى إدخال سعر شراء صحيح (صفر أو أكبر).' });
+          return;
+        }
+      }
+
       const prod: Product = {
         id: `prod-${Date.now()}`,
         sku: finalSku,
@@ -360,6 +376,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
         variantBarcodes: finalVariantBarcodes,
         images: newImages,
         taxRuleId: newTaxRuleId,
+        ...(normalizedPurchasePrice !== undefined ? { purchasePriceOMR: normalizedPurchasePrice } : {}),
         sellPriceOMR: toOMR(newPrice || '0'),
         sellPriceIncludesTax: newPriceIncludesTax,
         minStockAlert: toQty(newMinStock || '0'),
@@ -373,6 +390,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
       setSkuManual(false);
       setNewBarcode(generateUniqueBarcode(collectOccupiedBarcodes(nextProductsList), 540000));
       setNewName('');
+      setNewPurchasePrice('');
       setCustomVariantBarcodes({});
       setShowNewVariantBarcodes(false);
       setNewImages([]);
@@ -388,6 +406,7 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
 
   const startEditingVariants = (prod: Product) => {
     setEditingProdId(prod.id);
+    setEditPurchasePrice(prod.purchasePriceOMR ?? '');
     setEditPrice(prod.sellPriceOMR);
     setEditTaxRuleId(prod.taxRuleId);
     setEditPriceIncludesTax(Boolean(prod.sellPriceIncludesTax));
@@ -405,9 +424,27 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
     const target = snapshot.products.find((p) => p.id === editingProdId);
     if (!target) return;
     setCatalogNotice(null);
+    let normalizedEditPurchasePrice: string | undefined;
+    if (editPurchasePrice.trim() !== '') {
+      try {
+        const parsedBuy = d(editPurchasePrice.trim());
+        if (!parsedBuy.isFinite() || parsedBuy.lt(0)) {
+          throw new Error('invalid');
+        }
+        normalizedEditPurchasePrice = toOMR(parsedBuy);
+      } catch {
+        setCatalogNotice({ type: 'err', text: 'يرجى إدخال سعر شراء صحيح (صفر أو أكبر).' });
+        return;
+      }
+    }
     try {
+      const { purchasePriceOMR: _omitPrevBuy, ...restTarget } = target;
+      void _omitPrevBuy;
       await onUpdateProduct({
-        ...target,
+        ...restTarget,
+        ...(normalizedEditPurchasePrice !== undefined
+          ? { purchasePriceOMR: normalizedEditPurchasePrice }
+          : {}),
         sellPriceOMR: toOMR(editPrice || '0'),
         taxRuleId: editTaxRuleId,
         sellPriceIncludesTax: editPriceIncludesTax,
@@ -678,6 +715,18 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
               />
             </div>
             <div>
+              <label className="block text-xs text-slate-600 mb-1">سعر الشراء (<OmrSymbol />)</label>
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="0.000"
+                value={newPurchasePrice}
+                onChange={(e) => setNewPurchasePrice(e.target.value)}
+                title="اختياري — يُستخدم لتسهيل احتساب الأرباح وتوريد المخزون"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-mono-num"
+              />
+            </div>
+            <div>
               <label className="block text-xs text-slate-600 mb-1">سعر البيع (<OmrSymbol />)</label>
               <input
                 type="text"
@@ -757,6 +806,13 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
                   rule,
                   newPriceIncludesTax ? 'inclusive' : 'exclusive',
                 );
+                const buyParsed = newPurchasePrice.trim() ? d(newPurchasePrice.trim()) : null;
+                const showProfit = buyParsed !== null && buyParsed.isFinite() && buyParsed.gt(0);
+                const estProfit = showProfit ? d(calc.netOMR).minus(buyParsed) : null;
+                const estMargin =
+                  showProfit && d(calc.netOMR).gt(0)
+                    ? estProfit!.dividedBy(d(calc.netOMR)).times(100)
+                    : null;
                 return (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono-num text-slate-700">
                     <span>
@@ -768,6 +824,12 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
                     <span className="text-emerald-800">
                       السعر النهائي للعميل: <strong>{calc.totalOMR}</strong> <OmrSymbol />
                     </span>
+                    {estProfit !== null && (
+                      <span className={estProfit.gte(0) ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'}>
+                        الربح المتوقع: <strong>{toOMR(estProfit)}</strong> <OmrSymbol />
+                        {estMargin !== null ? ` (${estMargin.toFixed(1)}%)` : ''}
+                      </span>
+                    )}
                   </div>
                 );
               } catch {
@@ -1151,7 +1213,20 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-white p-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-lg border border-slate-200 bg-white p-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                  سعر الشراء (<OmrSymbol />)
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="0.000"
+                  value={editPurchasePrice}
+                  onChange={(e) => setEditPurchasePrice(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono-num"
+                />
+              </div>
               <div>
                 <label className="block text-[11px] font-medium text-slate-600 mb-1">
                   سعر البيع (<OmrSymbol />)
@@ -1465,6 +1540,11 @@ export const InventoryFifoView: React.FC<InventoryFifoViewProps> = ({
                     </td>
                     <td className="px-4 py-3 font-mono-num text-slate-700">
                       <div>{prod.sellPriceOMR}</div>
+                      {prod.purchasePriceOMR && d(prod.purchasePriceOMR).gt(0) && (
+                        <div className="text-[10px] font-sans text-slate-500">
+                          الشراء: <span className="font-mono-num">{prod.purchasePriceOMR}</span>
+                        </div>
+                      )}
                       <div className="text-[10px] font-sans text-slate-500">
                         {prod.sellPriceIncludesTax ? 'شامل الضريبة' : 'الضريبة منفصلة'}
                       </div>

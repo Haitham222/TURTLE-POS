@@ -194,7 +194,7 @@ service cloud.firestore {
 
     function isValidProduct(data, productId) {
       return data.keys().hasAll(['id', 'sku', 'name', 'unit', 'taxRuleId', 'sellPriceOMR', 'isActive', 'createdAt']) &&
-        data.keys().hasOnly(['id', 'sku', 'barcode', 'name', 'nameEn', 'brand', 'unit', 'category', 'colors', 'sizes', 'variantBarcodes', 'images', 'taxRuleId', 'sellPriceOMR', 'sellPriceIncludesTax', 'minStockAlert', 'isActive', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'sku', 'barcode', 'name', 'nameEn', 'brand', 'unit', 'category', 'colors', 'sizes', 'variantBarcodes', 'images', 'taxRuleId', 'purchasePriceOMR', 'sellPriceOMR', 'sellPriceIncludesTax', 'minStockAlert', 'isActive', 'createdAt', 'updatedAt']) &&
         data.id == productId &&
         data.sku is string && data.sku.size() <= 40 &&
         (!('barcode' in data) || (data.barcode is string && data.barcode.size() <= 60)) &&
@@ -218,6 +218,7 @@ service cloud.firestore {
           (data.images.size() < 9 || (data.images[8] is string && data.images[8].size() <= 180000)) &&
           (data.images.size() < 10 || (data.images[9] is string && data.images[9].size() <= 180000)))) &&
         isValidId(data.taxRuleId) &&
+        (!('purchasePriceOMR' in data) || isOMRString(data.purchasePriceOMR)) &&
         isOMRString(data.sellPriceOMR) &&
         (!('sellPriceIncludesTax' in data) || data.sellPriceIncludesTax is bool) &&
         (!('minStockAlert' in data) || isOMRString(data.minStockAlert)) &&
